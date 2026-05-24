@@ -1,3 +1,15 @@
+// Load MAPBOX_DOWNLOADS_TOKEN from project root .env file
+def envFile = file("${rootDir}/../.env")
+def mapboxDownloadsToken = ""
+if (envFile.exists()) {
+    envFile.eachLine { line ->
+        def trimmed = line.trim()
+        if (trimmed.startsWith("MAPBOX_DOWNLOADS_TOKEN=")) {
+            mapboxDownloadsToken = trimmed.substring("MAPBOX_DOWNLOADS_TOKEN=".length()).trim()
+        }
+    }
+}
+
 buildscript {
     ext {
         buildToolsVersion = "34.0.0"
@@ -23,21 +35,18 @@ buildscript {
 
 allprojects {
     repositories {
-        // ...other repos
         maven {
             url 'https://api.mapbox.com/downloads/v2/releases/maven'
             authentication {
                 basic(BasicAuthentication)
             }
             credentials {
-                // Do not change the username below.
-                // This should always be `mapbox` (not your username).
+                // Username MUST be literally 'mapbox' (Mapbox CDN requirement)
                 username = 'mapbox'
-                // Use the secret token you stored in gradle.properties as the password
-                password = 'sk.eyJ1IjoiaWJyb2hpbWpvbjI1IiwiYSI6ImNtMWJwanIyZjBkbXkya3M2emhuaWVnNHMifQ.Sikiqfo3CbWwa9WFq_CMSA'
+                // Password = MAPBOX_DOWNLOADS_TOKEN from .env (sk.* with DOWNLOADS:READ scope)
+                password = mapboxDownloadsToken
             }
         }
-        // ...even more repos?
     }
 }
 
