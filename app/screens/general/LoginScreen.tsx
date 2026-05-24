@@ -1,365 +1,214 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
-    View,
-    StyleSheet,
-    TextInput,
-    TouchableOpacity, Text,
-    Animated,
-    Keyboard,
-    Alert
+    View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, Alert, Pressable,
 } from 'react-native';
-import Icon from 'react-native-vector-icons/FontAwesome';
 import axios from 'axios';
 import { LoginProps } from './RouterType';
 import { API_URL } from '@env';
-import { StoreData, GetData, } from '../AsyncStorage/AsyncStorage';
+import { StoreData } from '../AsyncStorage/AsyncStorage';
 import { useDispatch } from 'react-redux';
 import { setCredentials } from '../../store/UserData';
-import PasswordInput from '../ui/PasswordInput/PasswordInput';
+import { useTheme } from '../../theme/ThemeContext';
+import { Button, TextField, PasswordField, ScreenHeader } from '../../components';
 
-// interface LoginProps {
-//     // navigation: LoginScreenNavigationProp;
-// }
-
-const showErrorAlert = (message: string) => {
-    Alert.alert('Xatolik', message, [{ text: 'OK', onPress: () => console.log('OK bosildi') }]);
-};
+const ID_REGEX = /^[0-9]{6}$/;
+const PHONE_REGEX = /^998\d{9}$/;
 
 const LoginScreen: React.FC<LoginProps> = ({ navigation }) => {
-    const [value, setValue] = useState('');
-    const [isFocusedValue, setIsFocusedValue] = useState(false);
-    const [valuePasword, setValuePasword] = useState('');
-    const [isFocusedPasword, setIsFocusedPasword] = useState(false);
-    const [isPhone, setIsPhone] = useState<boolean>(false);
-    // const [isPressed, setIsPressed] = useState(false);
-    const animatedValue = useRef(new Animated.Value(0)).current;
-    const [errorMessage, setErrorMessage] = useState('');
-    const [errorMessagePassword, setErrorMessagePassword] = useState('');
-    const [keyboardVisible, setKeyboardVisible] = useState(false);
+    const t = useTheme();
     const dispatch = useDispatch();
 
+    const [value, setValue] = useState('');
+    const [password, setPassword] = useState('');
+    const [errorId, setErrorId] = useState<string | null>(null);
+    const [errorPassword, setErrorPassword] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [forgotLoading, setForgotLoading] = useState(false);
 
-
-    useEffect(() => {
-        const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
-            setKeyboardVisible(true); // Klaviatura ochilganda true ga o'zgartirish
-        });
-        const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
-            setKeyboardVisible(false); // Klaviatura yopilganda false ga o'zgartirish
-        });
-
-        return () => {
-            // Listenerlarni tozalash
-            keyboardDidShowListener.remove();
-            keyboardDidHideListener.remove();
-        };
-    }, []);
-
-
-
-    const validateInput = (values: string) => {
-        setIsPhone(false);
-        if (values.length > 0) {
-            setValue(values);
-            setErrorMessage('');
+    const validate = (): boolean => {
+        let ok = true;
+        if (!value) {
+            setErrorId("Maydoni to'ldirish shart");
+            ok = false;
+        } else if (!ID_REGEX.test(value) && !PHONE_REGEX.test(value)) {
+            setErrorId('ID (6 raqam) yoki +998... formatda kiriting');
+            ok = false;
         } else {
-            setValue(values);
-            setErrorMessage('Maydoni to\'ldirish shart');
+            setErrorId(null);
         }
 
+        if (!password) {
+            setErrorPassword("Parolni kiriting");
+            ok = false;
+        } else {
+            setErrorPassword(null);
+        }
+        return ok;
     };
 
-    const validateInputFun = (innervalue: string) => {
-        if (innervalue) {
-            const idRegex = /^[0-9]{6}$/; // 6 digit ID
-            const phoneRegex = /^998\d{9}$/; // +998xxxxxxxxx phone format
-            if (idRegex.test(innervalue)) {
-                setIsPhone(false)
-                return true;
-            } else if (phoneRegex.test(innervalue)) {
-                setIsPhone(true)
-                return true;
+    const login = async () => {
+        if (!validate()) return;
+        setLoading(true);
+        try {
+            const isId = value.length === 6;
+            const res = await axios.post(`${API_URL}/api/auth/login`, {
+                unique_id: isId ? value : '',
+                phone: isId ? '' : '+' + value,
+                password,
+            });
+
+            dispatch(setCredentials({
+                token: res.data.token,
+                role: res.data.role,
+                user_id: res.data.user_id,
+            }));
+            await Promise.all([
+                StoreData('user_id', res.data.user_id),
+                StoreData('token', res.data.token),
+                StoreData('role', res.data.role),
+                StoreData('inlogin', 'true'),
+                StoreData('unique_id', res.data.unique_id),
+            ]);
+            setValue('');
+            setPassword('');
+        } catch (error: any) {
+            const msg = error?.response?.data?.message;
+            if (msg === 'User not found') {
+                Alert.alert('Xatolik', 'Foydalanuvchi topilmadi');
+            } else if (msg === 'Invalid password') {
+                Alert.alert('Xatolik', "Parol noto'g'ri. Tekshirib qaytadan kiring");
             } else {
-                return false;
+                Alert.alert('Xatolik', msg || "Server bilan bog'lanishda xatolik");
             }
-        } else {
-            return false;
-        }
-
-    };
-
-    const handlePressIn = () => {
-        // setIsPressed(true);
-        Animated.timing(animatedValue, {
-            toValue: 1, // Final holat (bosilganda)
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false, // ranglar uchun `useNativeDriver` false bo'lishi kerak
-        }).start();
-    };
-
-    const handlePressOut = () => {
-        // setIsPressed(false);
-        Animated.timing(animatedValue, {
-            toValue: 0, // Bosilmaganda dastlabki holatga qaytadi
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false,
-        }).start();
-    };
-
-    const onPasswordFun = (values: string) => {
-        if (values.length > 0) {
-            setValuePasword(values);
-            setErrorMessagePassword('');
-        } else {
-            setValuePasword(values);
-            setErrorMessagePassword("Maydoni to'ldirish shart");
+        } finally {
+            setLoading(false);
         }
     };
 
-    const backgroundColor = animatedValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['#7257FF', '#462eba'], // 0 = 'blue', 1 = 'darkblue'
-    });
-
-    const loginBtn = async () => {
-        const valueFilter = validateInputFun(value);
-
-        if (value && valuePasword && valueFilter) {
-
-            await axios.post(API_URL + '/api/auth/login', {
-                "unique_id": value.length == 6 ? value : '',
-                "phone": value.length == 12 ? '+' + value : '',
-                "password": valuePasword
-            }).then((res) => {
-                dispatch(setCredentials({
-                    token: res.data.token,
-                    role: res.data.role,
-                    user_id: res.data.user_id
-                }));
-                StoreData('user_id', res.data.user_id);
-                StoreData('token', res.data.token);
-                StoreData('role', res.data.role);
-                StoreData('inlogin', 'true');
-                StoreData('unique_id', res.data.unique_id);
-                setValue('')
-                setValuePasword('')
-                setErrorMessage('')
-                setErrorMessagePassword('')
-            }).catch((error) => {
-                console.log(error?.response?.data?.message);
-                if (error?.response?.data?.message == 'User not found') {
-                    showErrorAlert('Foydalanuvchi topilmadi')
-                } else if (error?.response?.data?.message == 'Invalid password') {
-                    showErrorAlert("Parolni noto'g'ri kiritdingiz. Tekshirib, qaytadan kiring")
-                } else {
-                    showErrorAlert(error?.response?.data?.message)
-                }
-            })
-
-        } else {
-            if (!value) {
-                setErrorMessage("Maydoni to'ldirish shart");
+    const forgotPassword = async () => {
+        if (!value || !PHONE_REGEX.test(value)) {
+            setErrorId('Parolni tiklash uchun telefon raqamingizni kiriting (+998...)');
+            return;
+        }
+        setForgotLoading(true);
+        try {
+            await axios.post(`${API_URL}/api/auth/forgot-password`, {
+                phone: '+' + value,
+            });
+            await StoreData('user_phone', value);
+            navigation.navigate('forgot_sms_pagepassword');
+        } catch (error: any) {
+            const msg = error?.response?.data?.message;
+            if (msg === 'User with this phone number not found') {
+                Alert.alert('Xatolik', 'Bu raqamga tegishli foydalanuvchi topilmadi');
             } else {
-                setErrorMessage('');
+                Alert.alert('Xatolik', msg || "Server bilan bog'lanishda xatolik");
             }
-
-            if (!valuePasword) {
-                setErrorMessagePassword("Maydoni to'ldirish shart");
-            } else {
-                setErrorMessagePassword('');
-            }
-
-            if (!valueFilter) {
-                setErrorMessage('ID yoki telefon raqam kiring');
-            } else {
-                setErrorMessage('');
-            }
-        }
-    }
-
-    const passwordChangFun = () => {
-        const phoneRegex = /^998\d{9}$/; // +998xxxxxxxxx phone format
-        setErrorMessagePassword('');
-        if (value && phoneRegex.test(value)) {
-            axios.post(API_URL + '/api/auth/forgot-password', {
-                phone: '+' + value
-            }).then((res) => {
-                console.log(res.data);
-                setValue('')
-                setValuePasword('')
-                setErrorMessage('')
-                setErrorMessagePassword('')
-                StoreData("user_phone", value)
-                navigation.navigate('forgot_sms_pagepassword');
-            }).catch((error) => {
-                if (error?.response?.data?.message == 'User with this phone number not found') {
-                    showErrorAlert("Ushbu telefon raqamga tegishli foydalanuchi topilmadi.")
-                } else {
-                    showErrorAlert(error?.response?.data?.message)
-                }
-            })
-
-        } else {
-            setErrorMessage('Telefon raqamni kirtish shart');
-
+        } finally {
+            setForgotLoading(false);
         }
     };
-
-
 
     return (
-        <View style={styles.container}>
-            <View style={styles.header_con}>
-                <View style={{
-                    width: '6%'
-                }}>
-                    <Icon
-                        onPress={() => navigation.navigate('home')}
-                        name="angle-left" size={30} color="#7257FF" />
-                </View>
-                <Text style={styles.text}>
-                    Kirish
-                </Text>
-            </View>
-            <View>
-                <View>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>ID yoki telefon raqam</Text>
-                    <TextInput
-                        style={!isFocusedValue ? styles.input : styles.inputFocus}
-                        keyboardType={'numeric'}
-                        placeholderTextColor="#898D8F"
+        <View style={{ flex: 1, backgroundColor: t.palette.surface }}>
+            <ScreenHeader
+                title="Kirish"
+                onBack={() => navigation.navigate('home')}
+            />
+
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+            >
+                <ScrollView
+                    contentContainerStyle={{ padding: t.spacing.md, paddingBottom: t.spacing.xxl }}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <Text style={{
+                        color: t.palette.ink,
+                        fontSize: t.typography.h3,
+                        fontWeight: '700',
+                        marginTop: t.spacing.md,
+                        marginBottom: t.spacing.xs,
+                    }}>Xush kelibsiz</Text>
+                    <Text style={{
+                        color: t.palette.inkMuted,
+                        fontSize: t.typography.body,
+                        marginBottom: t.spacing.xl,
+                        lineHeight: t.typography.body * t.typography.lineHeight,
+                    }}>
+                        Telefon raqam yoki sizga berilgan ID bilan kiring
+                    </Text>
+
+                    <TextField
+                        label="ID yoki telefon raqam"
+                        keyboardType="phone-pad"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        maxLength={12}
+                        placeholder="998901234567 yoki 123456"
                         value={value}
-                        onChangeText={validateInput}
-                        placeholder="ID yoki telefon raqam"
-                        onFocus={() => setIsFocusedValue(true)}  // Focus bo'lganda
-                        onBlur={() => setIsFocusedValue(false)}   // Focusdan chiqqanda
+                        onChangeText={(v) => { setValue(v.replace(/\D/g, '')); setErrorId(null); }}
+                        error={errorId}
+                        hint="6 ta raqam — ID, 12 ta raqam — telefon"
+                        required
                     />
-                    {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
 
-                </View>
-
-                <View style={{
-                    marginTop: 20
-                }}>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Parol</Text>
-                    <PasswordInput
-                        value={valuePasword}
-                        onChangeText={onPasswordFun}
-                        placeholder="Parol kiriting"
+                    <PasswordField
+                        label="Parol"
+                        value={password}
+                        onChangeText={(v) => { setPassword(v); setErrorPassword(null); }}
+                        error={errorPassword}
+                        placeholder="Parolingiz"
+                        required
                     />
-                    {errorMessagePassword ? <Text style={styles.errorText}>{errorMessagePassword}</Text> : null}
 
-                </View>
-
-                <View style={{
-                    marginTop: 15
-                }}>
-                    <Text onPress={passwordChangFun} style={{ marginBottom: 5, color: '#7257FF', fontSize: 18, fontWeight: 600 }}>Parolni unutdingizmi?</Text>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18 }}>Akkountingiz yo'qmi?  <Text
-                        onPress={() => {
-                            setValue('')
-                            setValuePasword('')
-                            setErrorMessage('')
-                            setErrorMessagePassword('')
-                            navigation.navigate('register')
-                        }}
-                        style={{ color: '#7257FF', fontWeight: '600' }}> Ro'yxatdan o'tish</Text></Text>
-                </View>
-
-            </View>
-            {!keyboardVisible &&
-                <View style={{
-                    position: 'absolute',
-                    bottom: 0,
-                    left: 0,
-                    right: 0
-                }}>
-                    <TouchableOpacity
-                        // style={isPressed ? styles.inbutton : styles.button}
-                        onPressIn={() => handlePressIn()}
-                        onPressOut={() => handlePressOut()}
-                        activeOpacity={1}
-                        onPress={loginBtn}
-
+                    <Pressable
+                        onPress={forgotPassword}
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                        style={{ alignSelf: 'flex-start', paddingVertical: t.spacing.xs }}
                     >
-                        <Animated.View style={[styles.button, { backgroundColor }]}>
-                            <Text style={styles.button_text}>Kirish</Text>
-                        </Animated.View>
+                        <Text style={{
+                            color: t.palette.primary,
+                            fontSize: t.typography.body,
+                            fontWeight: '600',
+                        }}>
+                            {forgotLoading ? 'Yuborilmoqda...' : 'Parolni unutdingizmi?'}
+                        </Text>
+                    </Pressable>
+                </ScrollView>
 
-                    </TouchableOpacity>
-                </View>}
+                <View style={{
+                    padding: t.spacing.md,
+                    paddingBottom: t.spacing.lg,
+                    borderTopWidth: 1,
+                    borderTopColor: t.palette.border,
+                    backgroundColor: t.palette.surface,
+                }}>
+                    <Button
+                        title="Kirish"
+                        onPress={login}
+                        loading={loading}
+                        size="lg"
+                    />
+                    <Pressable
+                        onPress={() => navigation.navigate('register')}
+                        style={{ alignItems: 'center', paddingTop: t.spacing.md }}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                    >
+                        <Text style={{ color: t.palette.inkMuted, fontSize: t.typography.body }}>
+                            Akkountingiz yo'qmi?{' '}
+                            <Text style={{ color: t.palette.primary, fontWeight: '700' }}>
+                                Ro'yxatdan o'tish
+                            </Text>
+                        </Text>
+                    </Pressable>
+                </View>
+            </KeyboardAvoidingView>
         </View>
     );
 };
 
-const styles = StyleSheet.create({
-    header_con: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    container: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-        padding: 10,
-        position: 'relative',
-    },
-    input: {
-        borderColor: '#E6E9EB',
-        width: '100%',
-        borderWidth: 1,
-        color: '#131214',
-        borderRadius: 8,
-        paddingLeft: 15,
-    },
-    inputFocus: {
-        borderColor: '#7257FF',
-        width: '100%',
-        borderWidth: 2,
-        color: '#131214',
-        borderRadius: 8,
-        paddingLeft: 15,
-        shadowColor: '#7257FF',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.5,
-        shadowRadius: 1,
-        elevation: 1,
-
-    },
-    text: {
-        color: '#131214',
-        textAlign: 'center',
-        fontSize: 20,
-        lineHeight: 100,
-        width: '90%',
-        fontWeight: '600',
-
-    },
-    button: {
-        backgroundColor: '#7257FF',
-        padding: 9,
-        margin: 10,
-        borderRadius: 20,
-        cursor: 'pointer',
-    },
-    inbutton: {
-        backgroundColor: '#4b36b5',
-        padding: 9,
-        borderRadius: 20,
-        margin: 10,
-        cursor: 'pointer',
-    },
-    button_text: {
-        color: '#fff',
-        textAlign: 'center',
-        fontSize: 20,
-        width: '100%',
-    },
-    errorText: {
-        color: 'red',
-    },
-
-});
-
+const styles = StyleSheet.create({});
 
 export default LoginScreen;

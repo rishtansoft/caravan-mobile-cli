@@ -1,7 +1,12 @@
 import AppNavigator from "./app/AppNavigator";
+import { ThemeProvider } from './app/theme/ThemeContext';
 
 const App = () => {
-  return <AppNavigator />;
+  return (
+    <ThemeProvider>
+      <AppNavigator />
+    </ThemeProvider>
+  );
 };
 
 export default App;

@@ -1,20 +1,13 @@
-import React, { useRef, useState } from 'react';
-import {
-    StyleSheet,
-    View,
-    Text,
-    TouchableOpacity,
-    Dimensions,
-    Image,
-    ImageSourcePropType,
-    Animated
-} from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, View, Text, Dimensions, Image, Pressable } from 'react-native';
 import AppIntroSlider from 'react-native-app-intro-slider';
 import { HomeProps } from './RouterType';
+import { useTheme } from '../../theme/ThemeContext';
+import { Button } from '../../components';
 
 interface Slide {
     key: string;
-    image: ImageSourcePropType;
+    image: any;
     text: string;
     sub_text: string;
 }
@@ -23,191 +16,126 @@ const slides: Slide[] = [
     {
         key: '1',
         image: require('../../assets/img/silder.png'),
-        text: 'Eng yaxshi dizayn tizimini yarating 1',
-        sub_text: "1000+ UI komponentlariga, Uslublar kutubxonasiga, piktogramma va rasmlarga to'liq kirish."
+        text: "Yuk topish endi oson",
+        sub_text: "Caravan bilan O'zbekiston bo'ylab yuk topish va olib o'tish bir necha qadamda.",
     },
     {
         key: '2',
         image: require('../../assets/img/silder.png'),
-        text: 'Eng yaxshi dizayn tizimini yarating 2',
-        sub_text: "1000+ UI komponentlariga, Uslublar kutubxonasiga, piktogramma va rasmlarga to'liq kirish."
-
+        text: 'Ishonchli haydovchilar',
+        sub_text: "Tasdiqlangan haydovchilar bilan yukingizni xavfsiz manzilga yetkazing.",
     },
     {
         key: '3',
         image: require('../../assets/img/silder.png'),
-        text: 'Eng yaxshi dizayn tizimini yarating 3',
-        sub_text: "1000+ UI komponentlariga, Uslublar kutubxonasiga, piktogramma va rasmlarga to'liq kirish."
-
-    },
-    {
-        key: '4',
-        image: require('../../assets/img/silder.png'),
-        text: 'Eng yaxshi dizayn tizimini yarating 4',
-        sub_text: "1000+ UI komponentlariga, Uslublar kutubxonasiga, piktogramma va rasmlarga to'liq kirish."
-
-    },
-    {
-        key: '5',
-        image: require('../../assets/img/silder.png'),
-        text: 'Eng yaxshi dizayn tizimini yarating 5',
-        sub_text: "1000+ UI komponentlariga, Uslublar kutubxonasiga, piktogramma va rasmlarga to'liq kirish."
-
+        text: 'Real vaqtda kuzating',
+        sub_text: "Yukingiz qaerda — har lahzada xaritada ko'rib turing.",
     },
 ];
 
 const IntroScreen: React.FC<HomeProps> = ({ navigation }) => {
-    const animatedValue = useRef(new Animated.Value(0)).current;
+    const t = useTheme();
+    const [activeIndex, setActiveIndex] = useState(0);
 
-    const handlePressIn = () => {
-        // setIsPressed(true);
-        Animated.timing(animatedValue, {
-            toValue: 1, // Final holat (bosilganda)
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false, // ranglar uchun `useNativeDriver` false bo'lishi kerak
-        }).start();
-    };
-
-    const backgroundColor = animatedValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['#7257FF', '#462eba'], // 0 = 'blue', 1 = 'darkblue'
-    });
-
-
-    const handlePressOut = () => {
-        // setIsPressed(false);
-        Animated.timing(animatedValue, {
-            toValue: 0, // Bosilmaganda dastlabki holatga qaytadi
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false,
-        }).start();
-    };
-
-    const renderItem = ({ item }: { item: Slide }) => {
-        return (
-            <View style={styles.slide}>
-                <View style={styles.imageContainer}>
-                    <Image source={item.image} style={styles.image} />
-                    <Text style={styles.text}>{item.text}</Text>
-                    <Text style={styles.sub_text}>{item.sub_text}</Text>
-                </View>
-            </View>
-        );
-    };
-
-    const renderPagination = (activeIndex: number): React.ReactElement => {
-        return (
-            <View style={styles.paginationContainer}>
-                <View style={styles.paginationDots}>
-                    {slides.map((_, i) => (
-                        <View
-                            key={i}
-                            style={[
-                                styles.dot,
-                                i === activeIndex ? styles.dotActive : styles.dotInactive,
-                            ]}
-                        />
-                    ))}
-                </View>
-            </View>
-        );
-    };
+    const renderItem = ({ item }: { item: Slide }) => (
+        <View style={styles.slide}>
+            <Image source={item.image} style={styles.image} />
+            <Text style={{
+                marginTop: t.spacing.lg,
+                textAlign: 'center',
+                fontSize: t.typography.h2,
+                color: t.palette.ink,
+                fontWeight: '700',
+                paddingHorizontal: t.spacing.md,
+                lineHeight: t.typography.h2 * t.typography.lineHeightTight,
+            }}>{item.text}</Text>
+            <Text style={{
+                marginTop: t.spacing.sm,
+                textAlign: 'center',
+                fontSize: t.typography.body,
+                color: t.palette.inkMuted,
+                paddingHorizontal: t.spacing.lg,
+                lineHeight: t.typography.body * t.typography.lineHeight,
+            }}>{item.sub_text}</Text>
+        </View>
+    );
 
     return (
-        <View style={styles.container}>
+        <View style={[styles.container, { backgroundColor: t.palette.surface }]}>
             <AppIntroSlider<Slide>
                 data={slides}
                 renderItem={renderItem}
-                renderPagination={renderPagination}
+                renderPagination={(idx) => {
+                    setTimeout(() => setActiveIndex(idx), 0);
+                    return (
+                        <View style={styles.paginationContainer}>
+                            <View style={styles.paginationDots}>
+                                {slides.map((_, i) => (
+                                    <View
+                                        key={i}
+                                        style={[
+                                            styles.dot,
+                                            {
+                                                backgroundColor: i === idx
+                                                    ? t.palette.primary
+                                                    : t.palette.border,
+                                                width: i === idx ? 24 : 8,
+                                            },
+                                        ]}
+                                    />
+                                ))}
+                            </View>
+                        </View>
+                    );
+                }}
                 showPrevButton={false}
                 showNextButton={false}
                 showDoneButton={false}
             />
-            <View style={styles.bottomContainer}>
-                <View style={{
-                    display: 'flex',
-                    width: '100%',
-                    alignItems: 'center',
-                    flexDirection: 'row',
-                    justifyContent: 'center'
-                }}>
-                    <TouchableOpacity
-                        // style={isPressed ? styles.inbutton : styles.button}
-                        onPressIn={() => handlePressIn()}
-                        onPressOut={() => handlePressOut()}
-                        activeOpacity={1}
-                        onPress={() => navigation.navigate('register')}
-                    >
-                        <Animated.View style={[styles.button, { backgroundColor }]}>
-                            <Text
-                                style={styles.button_text}>
-                                Ro'yxatdan o'tish
-                            </Text>
-                        </Animated.View>
-                    </TouchableOpacity>
-                </View>
-                <View style={{
-                    marginTop: 13
-                }}>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18 }}>Akkountingiz bormi?   <Text onPress={() => navigation.navigate('login')} style={{ color: '#7257FF', fontWeight: '600' }}>Kirish</Text></Text>
-                </View>
+            <View style={{
+                paddingHorizontal: t.spacing.md,
+                paddingBottom: t.spacing.xl,
+                paddingTop: t.spacing.md,
+            }}>
+                <Button
+                    title="Ro'yxatdan o'tish"
+                    size="lg"
+                    onPress={() => navigation.navigate('register')}
+                />
+                <Pressable
+                    onPress={() => navigation.navigate('login')}
+                    style={{ alignItems: 'center', paddingTop: t.spacing.md }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                    <Text style={{ color: t.palette.inkMuted, fontSize: t.typography.body }}>
+                        Akkountingiz bormi?{' '}
+                        <Text style={{ color: t.palette.primary, fontWeight: '700' }}>
+                            Kirish
+                        </Text>
+                    </Text>
+                </Pressable>
             </View>
         </View>
     );
 };
 
-
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: 'white',
-        paddingHorizontal: 15
-    },
+    container: { flex: 1 },
     slide: {
         flex: 1,
-        // alignItems: 'center',
-        // justifyContent: 'space-between',
-        marginTop: 50
-    },
-    imageContainer: {
         alignItems: 'center',
+        justifyContent: 'center',
+        paddingTop: 60,
+        paddingBottom: 120,
     },
     image: {
-        width: Dimensions.get('window').width * 0.8,
-        height: Dimensions.get('window').width * 0.8,
+        width: Dimensions.get('window').width * 0.7,
+        height: Dimensions.get('window').width * 0.7,
         resizeMode: 'contain',
-    },
-    button: {
-        backgroundColor: '#7257FF',
-        padding: 10,
-        width: '100%',
-        borderRadius: 20,
-        cursor: 'pointer',
-        marginBottom: 16,
-        paddingHorizontal: 30
-
-    },
-    button_text: {
-        color: '#fff',
-        textAlign: 'center',
-        fontSize: 20,
-        width: '100%',
-    },
-    text: {
-        marginTop: 20,
-        textAlign: 'center',
-        fontSize: 35,
-        color: '#333',
-        fontWeight: '600',
-    },
-    sub_text: {
-        textAlign: 'center',
-        fontSize: 16,
-        color: '#6E7375',
     },
     paginationContainer: {
         position: 'absolute',
-        bottom: 220,
+        bottom: 24,
         left: 0,
         right: 0,
         alignItems: 'center',
@@ -216,34 +144,11 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
+        gap: 6,
     },
     dot: {
-        width: 8,
         height: 8,
         borderRadius: 4,
-        marginHorizontal: 4,
-    },
-    dotActive: {
-        backgroundColor: '#7257FF',
-    },
-    dotInactive: {
-        backgroundColor: '#E6E9EB',
-    },
-    bottomContainer: {
-        position: 'absolute',
-        bottom: 40,
-        left: 0,
-        right: 0,
-        alignItems: 'center',
-    },
-    buttonText: {
-        color: 'white',
-        fontSize: 16,
-        fontWeight: '600',
-    },
-    loginText: {
-        fontSize: 14,
-        color: '#333',
     },
 });
 

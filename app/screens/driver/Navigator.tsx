@@ -203,7 +203,7 @@ const NavigatorMap: React.FC<any> = ({ navigation }) => {
                 <ActivityIndicator size="large" color="#7257FF" />
                 <Text style={styles.loadingText}>Joylashuv aniqlanmoqda...</Text>
             </View>
-        );r56yguk
+        );
     }
 
 
