@@ -27,7 +27,9 @@ const LocationPicker: React.FC<LocationPickerProps> = ({ onLocationSelect, sub_t
 
     const cameraRef = useRef<any>(null);
 
-    MapboxGL.setAccessToken(MAPBOXGL_TOKEN);
+    React.useEffect(() => {
+        MapboxGL.setAccessToken(MAPBOXGL_TOKEN);
+    }, []);
 
     // Android uchun ruxsat olish
     const requestLocationPermission = async () => {
@@ -157,9 +159,15 @@ const LocationPicker: React.FC<LocationPickerProps> = ({ onLocationSelect, sub_t
     const searchLocations = async (query: string) => {
         try {
             const response = await fetch(
-                `https://api.mapbox.com/geocoding/v5/mapbox.places/${query}.json?access_token=${MAPBOX_ACCESS_TOKEN}`
+                `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(query)}.json?access_token=${MAPBOX_ACCESS_TOKEN}&country=uz&language=uz&limit=8`
             );
             const data = await response.json();
+
+            if (!data?.features || !Array.isArray(data.features)) {
+                console.log('Mapbox geocoding response:', data?.message || data);
+                setSearchResults([]);
+                return;
+            }
 
             const locations = data.features.map((feature: any) => ({
                 name: feature.place_name,
@@ -170,6 +178,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({ onLocationSelect, sub_t
             setSearchResults(locations);
         } catch (error) {
             console.error('Qidiruv xatosi:', error);
+            setSearchResults([]);
         }
     };
 
@@ -267,6 +276,7 @@ const LocationPicker: React.FC<LocationPickerProps> = ({ onLocationSelect, sub_t
 
                     <MapboxGL.MapView
                         style={styles.map}
+                        styleURL={MapboxGL.StyleURL.Street}
                         onPress={handleMapPress}
                     >
                         <MapboxGL.Camera
