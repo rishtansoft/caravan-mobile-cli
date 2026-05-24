@@ -5,7 +5,7 @@ import {
     TouchableOpacity,
     Text, Animated,
     Keyboard,
-
+    Alert,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { RegisterSecondProps } from './RouterType';
@@ -23,7 +23,7 @@ enum UserType {
 
 const RegisterSecondScreen: React.FC<RegisterSecondProps> = ({ navigation }) => {
     const animatedValue = useRef(new Animated.Value(0)).current;
-    const [phone, setPhone] = useState<string>('+998 91 234 56 78');
+    const [phone, setPhone] = useState<string>('');
     const [phoneSecond, setPhoneSecond] = useState<string>('');
     const [phoneSecondError, setPhoneSecondError] = useState<string>('');
     const [phoneSecondIsFocused, setPhoneSecondIsFocused] = useState<boolean>(false);
@@ -143,8 +143,9 @@ const RegisterSecondScreen: React.FC<RegisterSecondProps> = ({ navigation }) => 
                 }));
                 navigation.navigate('verify_sms_screen');
             }).catch((error) => {
-                console.log(128, error?.response?.data?.message);
-
+                const msg = error?.response?.data?.message || 'Ro\'yxatdan o\'tishni yakunlashda xatolik yuz berdi';
+                console.log(128, msg);
+                Alert.alert('Xatolik', msg);
             })
         } else {
             console.log(150, date);

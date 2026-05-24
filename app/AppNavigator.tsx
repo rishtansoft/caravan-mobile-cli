@@ -73,10 +73,21 @@ const RootNavigator: React.FC<RouterPage> = ({ name }) => {
                         } else {
                             await RemoveData('token')
                             await RemoveData('role')
+                            await RemoveData('user_id')
+                            await RemoveData('unique_id')
+                            await RemoveData('user_data')
                             setToken(null)
+                            setRolesData(null)
                         }
-                    }).catch((error) => {
-                        console.log(73, error);
+                    }).catch(async (error) => {
+                        console.log('check-token network error:', error?.message || error);
+                        await RemoveData('token')
+                        await RemoveData('role')
+                        await RemoveData('user_id')
+                        await RemoveData('unique_id')
+                        await RemoveData('user_data')
+                        setToken(null)
+                        setRolesData(null)
                     })
                 } else {
                     setToken(null)
@@ -94,13 +105,13 @@ const RootNavigator: React.FC<RouterPage> = ({ name }) => {
         };
 
         fetchAuthData();
-    }, [auth.isLoggedIn, auth.conut]);
+    }, [auth.isLoggedIn, auth.count]);
 
     // Login holatini tekshirish
     useEffect(() => {
         const shouldLogin = Boolean(token && (rolesData || auth.role));
         setIsLogin(shouldLogin);
-    }, [token, rolesData, auth.role, auth.isLoggedIn, auth.conut]);
+    }, [token, rolesData, auth.role, auth.isLoggedIn, auth.count]);
 
     if (isLogin) {
         return <UserRole name={name} roles={rolesData || auth.role} />;

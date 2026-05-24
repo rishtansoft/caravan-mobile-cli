@@ -295,6 +295,31 @@ const OwnerProfile: React.FC<ProfileProps> = ({ navigation }) => {
         await handleLogout()
     }
 
+    const deleteAccountFun = () => {
+        Alert.alert(
+            "Akkountni o'chirish",
+            "Akkountingiz va barcha ma'lumotlaringiz butunlay o'chiriladi. Davom etasizmi?",
+            [
+                { text: 'Bekor qilish', style: 'cancel' },
+                {
+                    text: "O'chirish",
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await axios.delete(API_URL + '/api/auth/delete-account', {
+                                headers: { Authorization: `Bearer ${token}` },
+                            });
+                            await handleLogout();
+                        } catch (err: any) {
+                            const msg = err?.response?.data?.message || "Akkauntni o'chirishda xatolik";
+                            showErrorAlert(msg);
+                        }
+                    },
+                },
+            ]
+        );
+    }
+
     return (
         <View style={styles.container_all}>
             <View style={styles.header_con}>
@@ -388,7 +413,7 @@ const OwnerProfile: React.FC<ProfileProps> = ({ navigation }) => {
                             name="angle-right" size={24} color="#DB340B" />
                     </TouchableOpacity>
 
-                    <TouchableOpacity onPress={logoutFun} style={styles.exit_btn}>
+                    <TouchableOpacity onPress={deleteAccountFun} style={styles.exit_btn}>
                         <View style={styles.exit_btn_left}>
                             <Ionicons
                                 name="exit-outline" size={24} color="#DB340B" />

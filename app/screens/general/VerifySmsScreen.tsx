@@ -21,7 +21,7 @@ const VerifySmsScreen: React.FC<VerifySmsScreenProps> = ({ navigation }) => {
     const [counter, setCounter] = useState<number>(60);
     const [user_id, setUser_id] = useState<string>('');
     const [errorInput, setErrorInput] = useState<boolean>(false);
-    const [phone, setPhone] = useState<string>('+998 91 234 56 78');
+    const [phone, setPhone] = useState<string>('');
 
     useEffect(() => {
         GetData('user_data').then((res) => {
