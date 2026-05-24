@@ -20,6 +20,8 @@ import axios from "axios";
 import { GetData } from "../AsyncStorage/AsyncStorage";
 import { API_URL } from "@env";
 import { launchCamera, launchImageLibrary, ImageLibraryOptions, CameraOptions, Asset } from 'react-native-image-picker';
+import Feather from 'react-native-vector-icons/Feather';
+import { ScreenHeader, Button } from '../../components';
 const MAX_IMAGE_SIZE = 200 * 1024; // 200 KB
 interface carTypes {
     id: string,
@@ -552,22 +554,8 @@ const DriverProfileEdit: React.FC<ProfileDataUpdateProps> = ({ navigation }) => 
     };
 
     return (
-        <ScrollView contentContainerStyle={styles.scrollContainer}>
-            <View style={styles.header_con}>
-                <View
-                    style={{
-                        width: "6%",
-                    }}
-                >
-                    <Icon
-                        onPress={() => navigation.navigate('profile')}
-                        name="angle-left"
-                        size={30}
-                        color="#7257FF"
-                    />
-                </View>
-                <Text style={styles.title}>Shaxsiy ma'lumotlar</Text>
-            </View>
+        <ScrollView contentContainerStyle={styles.scrollContainer} stickyHeaderIndices={[0]}>
+            <ScreenHeader title="Shaxsiy ma'lumotlar" onBack={() => navigation.navigate('profile')} />
 
             <View style={styles.InputWrapper}>
                 <Text style={styles.InputTitle}>Ism</Text>
@@ -742,9 +730,9 @@ const DriverProfileEdit: React.FC<ProfileDataUpdateProps> = ({ navigation }) => 
                 </TouchableOpacity>
             </View> */}
 
-            <TouchableOpacity style={styles.saveButton} onPress={handleSave}>
-                <Text style={styles.saveButtonText}>Saqlash</Text>
-            </TouchableOpacity>
+            <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20 }}>
+                <Button title="Saqlash" size="lg" onPress={handleSave} leftIcon={<Feather name="check" size={20} color="#fff" />} />
+            </View>
 
             <SelectModal
                 visible={vehicleTypeModalVisible}

@@ -1,12 +1,19 @@
-import { View, Text } from 'react-native'
-import React from 'react'
+import React from 'react';
+import { View } from 'react-native';
+import { useTheme } from '../../theme/ThemeContext';
+import { EmptyState } from '../../components';
 
 const OwnerRegister = () => {
-  return (
-    <View>
-      <Text>OwnerRegister</Text>
-    </View>
-  )
-}
+    const t = useTheme();
+    return (
+        <View style={{ flex: 1, backgroundColor: t.palette.bg }}>
+            <EmptyState
+                icon="briefcase"
+                title="Yuk egasi ro'yxati"
+                description="Bu sahifa hali tayyor emas"
+            />
+        </View>
+    );
+};
 
-export default OwnerRegister
+export default OwnerRegister;

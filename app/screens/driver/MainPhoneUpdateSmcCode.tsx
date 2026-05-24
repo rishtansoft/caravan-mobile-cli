@@ -1,288 +1,134 @@
-import React, { useState, useRef, useEffect } from 'react';
-import {
-    View, StyleSheet, TextInput,
-    Text,
-    NativeSyntheticEvent, TextInputKeyPressEventData,
-    Alert
-} from 'react-native';
-import { MainPhoneUpdateSmcCodeProps } from './RouterType';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, Text, View } from 'react-native';
 import axios from 'axios';
 import { API_URL } from '@env';
+import { MainPhoneUpdateSmcCodeProps } from './RouterType';
 import { GetData } from '../AsyncStorage/AsyncStorage';
-const showErrorAlert = (message: string) => {
-    Alert.alert('Xatolik', message, [{ text: 'OK', onPress: () => console.log('OK bosildi') }]);
-};
+import { useTheme } from '../../theme/ThemeContext';
+import { ScreenHeader, OTPField } from '../../components';
 
 const VerifySmsScreen: React.FC<MainPhoneUpdateSmcCodeProps> = ({ navigation }) => {
-    const [code, setCode] = useState<string[]>(['', '', '', '',]);
-    const inputs = useRef<Array<TextInput | null>>([]);
-    const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
-    const [counter, setCounter] = useState<number>(60);
-    const [user_id, setUser_id] = useState<string>('');
-    const [errorInput, setErrorInput] = useState<boolean>(false);
-    const [phone, setPhone] = useState<string>('+998 91 234 56 78');
-    const [token, setToken] = useState<string>('');
+    const t = useTheme();
+    const [code, setCode] = useState('');
+    const [phone, setPhone] = useState('');
+    const [userId, setUserId] = useState('');
+    const [token, setToken] = useState('');
+    const [counter, setCounter] = useState(60);
+    const [errorInput, setErrorInput] = useState(false);
+    const [verifying, setVerifying] = useState(false);
+    const [resending, setResending] = useState(false);
 
     useEffect(() => {
-        GetData('update_phone').then((res) => {
-            if (res) {
-                setPhone(res)
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-
-        GetData('user_id').then((res) => {
-            if (res) {
-                setUser_id(res)
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-
-        GetData('token').then((res) => {
-            if (res) {
-                setToken(res)
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-
+        GetData('update_phone').then((r) => r && setPhone(r));
+        GetData('user_id').then((r) => r && setUserId(r));
+        GetData('token').then((r) => r && setToken(r));
     }, []);
 
     useEffect(() => {
         if (counter > 0) {
-            const timer = setTimeout(() => {
-                setCounter(counter - 1);
-            }, 1000);
-            return () => clearTimeout(timer);
+            const tm = setTimeout(() => setCounter((c) => c - 1), 1000);
+            return () => clearTimeout(tm);
         }
     }, [counter]);
 
     useEffect(() => {
-        if (code.every(digit => digit !== '')) {
-            axios.post(API_URL + '/api/auth/verify-update-phone', {
-                "user_id": user_id,
-                "sms_code": code.join(''),
-                "new_phone": '+' + phone
-            }, {
-                headers: {
-                    Authorization: `Bearar ${token}`
-                }
-            }).then((res) => {
-                navigation.navigate('profile');
+        if (code.length === 4 && userId && !verifying) verify();
+    }, [code, userId]);
 
-            }).catch((error) => {
-                if (error?.response?.data?.message == 'Invalid or expired verification code') {
-                    showErrorAlert("Sms kod yaroqsiz muddati o'tgan.")
-                    setErrorInput(true);
-                } else {
-                    showErrorAlert(error?.response?.data?.message)
-                    setErrorInput(true);
-                }
-                console.log(error?.response?.data?.message);
-            });
-        }
-    }, [code, navigation]);
-
-    const resetTimer = () => {
-        if (token && user_id && phone) {
-            axios.post(API_URL + '/api/auth/resend-code-update-phone', {
-                "user_id": user_id,
-                "new_phone": '+' + phone
-            }, {
-                headers: {
-                    Authorization: `Bearar ${token}`
-                }
-            }).then((res) => {
-                console.log(86, res.data);
-
-                setCounter(60); // Reset counter to 60
-
-            }).catch((error) => {
-                if (error?.response?.data?.message == 'Invalid or expired verification code') {
-                } else {
-                    showErrorAlert(error?.response?.data?.message)
-                }
-                console.log(error?.response?.data?.message);
-            });
-        }
-
-
-    };
-
-
-    const handleChange = (text: string, index: number) => {
-        const newCode = [...code];
-        newCode[index] = text;
-        setCode(newCode);
-        setErrorInput(false)
-        if (text.length === 1 && index < 3) {
-            inputs.current[index + 1]?.focus();
+    const verify = async () => {
+        setVerifying(true);
+        try {
+            await axios.post(
+                `${API_URL}/api/auth/verify-update-phone`,
+                { user_id: userId, sms_code: code, new_phone: '+' + phone },
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+            navigation.navigate('profile');
+        } catch (error: any) {
+            const msg = error?.response?.data?.message;
+            if (msg === 'Invalid or expired verification code') {
+                Alert.alert('Xatolik', "SMS kod noto'g'ri yoki muddati o'tgan");
+            } else {
+                Alert.alert('Xatolik', msg || "Server bilan bog'lanishda xatolik");
+            }
+            setErrorInput(true);
+            setCode('');
+        } finally {
+            setVerifying(false);
         }
     };
 
-    const handleKeyPress = (event: NativeSyntheticEvent<TextInputKeyPressEventData>, index: number) => {
-        if (event.nativeEvent.key === 'Backspace' && index > 0 && code[index] === '') {
-            inputs.current[index - 1]?.focus();
+    const resend = async () => {
+        if (counter > 0 || !token) return;
+        setResending(true);
+        try {
+            await axios.post(
+                `${API_URL}/api/auth/request-update-phone`,
+                { user_id: userId, new_phone: '+' + phone },
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+            setCounter(60);
+            setErrorInput(false);
+            setCode('');
+        } catch (error: any) {
+            Alert.alert('Xatolik', error?.response?.data?.message || "Qayta yuborib bo'lmadi");
+        } finally {
+            setResending(false);
         }
-    };
-
-    const handleFocus = (index: number) => {
-        setFocusedIndex(index);
-
-    };
-
-    const handleBlur = () => {
-        setFocusedIndex(null);
     };
 
     return (
-        <View style={styles.container}>
-            <View style={styles.header_con}>
+        <View style={{ flex: 1, backgroundColor: t.palette.surface }}>
+            <ScreenHeader title="Telefonni tasdiqlash" onBack={() => navigation.navigate('main_phone_update')} />
+
+            <View style={{ flex: 1, padding: t.spacing.lg, alignItems: 'center' }}>
                 <View style={{
-                    width: '6%'
+                    width: 80, height: 80, borderRadius: 40,
+                    backgroundColor: t.palette.primarySubtle,
+                    alignItems: 'center', justifyContent: 'center',
+                    marginTop: t.spacing.xl, marginBottom: t.spacing.lg,
                 }}>
-                    <Icon onPress={() => navigation.navigate('main_phone_update')} name="angle-left" size={30} color="#7257FF" />
+                    <Text style={{ fontSize: 36 }}>📱</Text>
                 </View>
 
+                <Text style={{
+                    color: t.palette.ink,
+                    fontSize: t.typography.h3,
+                    fontWeight: '700',
+                    textAlign: 'center',
+                    marginBottom: t.spacing.xs,
+                }}>SMS kod kiriting</Text>
+                <Text style={{
+                    color: t.palette.inkMuted,
+                    fontSize: t.typography.body,
+                    textAlign: 'center',
+                    marginBottom: t.spacing.xl,
+                    lineHeight: t.typography.body * t.typography.lineHeight,
+                }}>
+                    +{phone}{'\n'}raqamiga 4 xonali kod yubordik
+                </Text>
+
+                <OTPField value={code} onChange={(v) => { setCode(v); if (errorInput) setErrorInput(false); }} length={4} error={errorInput} autoFocus />
+
+                <Pressable
+                    onPress={resend}
+                    disabled={counter > 0 || resending}
+                    hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    style={{ marginTop: t.spacing.xl }}
+                >
+                    {counter > 0 ? (
+                        <Text style={{ color: t.palette.inkMuted, fontSize: t.typography.body, fontWeight: '600' }}>
+                            Qayta yuborish ({counter}s)
+                        </Text>
+                    ) : (
+                        <Text style={{ color: t.palette.primary, fontSize: t.typography.body, fontWeight: '700' }}>
+                            {resending ? 'Yuborilmoqda...' : 'Qayta yuborish'}
+                        </Text>
+                    )}
+                </Pressable>
             </View>
-            <Text style={styles.text_1}>SMS kodni kiriting</Text>
-            <Text style={styles.text_2}>{phone}</Text>
-            <Text style={styles.text_2}>raqamiga kodni SMS tarzda yubordik</Text>
-
-            <View style={styles.inputContener}>
-                <View style={styles.inputForm}>
-                    {code.map((digit, index) => (
-                        <TextInput
-                            key={index}
-                            style={[
-                                errorInput ? styles.error_input : styles.input,
-                                focusedIndex === index && styles.inputFocused
-                            ]}
-                            value={digit}
-                            onChangeText={(text) => handleChange(text, index)}
-                            onKeyPress={(event) => handleKeyPress(event, index)}
-                            onFocus={() => handleFocus(index)}
-                            onBlur={handleBlur}
-                            keyboardType="numeric"
-                            maxLength={1}
-                            ref={(ref) => (inputs.current[index] = ref)}
-                        />
-                    ))}
-                </View>
-            </View>
-
-            <View>
-                <Text
-                    disabled={counter === 0 ? false : true}
-                    onPress={() => {
-                        if (counter === 0) {
-                            resetTimer();
-                        }
-                    }}
-                    style={counter === 0 ? styles.text_3_2 : styles.text_3}
-                >Kodni qayta yuborish {counter === 0 ? null : <Text >({counter}s)</Text>} </Text>
-            </View>
-
-
         </View>
     );
 };
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-        padding: 15,
-        position: 'relative',
-    },
-    inputContener: {
-        display: 'flex',
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'center',
-        width: '100%',
-        marginTop: 25,
-        marginBottom: 25,
-    },
-    header_con: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-
-    },
-    input: {
-        width: 50,
-        height: 50,
-        borderWidth: 1,
-        borderColor: '#000',
-        borderRadius: 25,
-        textAlign: 'center',
-        fontSize: 20,
-        color: '#000',
-    },
-    error_input: {
-        width: 50,
-        height: 50,
-        borderWidth: 1,
-        borderColor: '#FF9175',
-        borderRadius: 25,
-        textAlign: 'center',
-        fontSize: 20,
-        color: '#ff0000',
-        backgroundColor: '#FF9175'
-    },
-    inputFocused: {
-        shadowColor: '#7257FF',
-        shadowOffset: {
-            width: 0,
-            height: 2,
-        },
-
-        color: '#131214',
-        borderWidth: 3,
-        borderColor: '#7257FF',
-        shadowOpacity: 0.25,
-        shadowRadius: 3.84,
-        elevation: 6, // Android uchun
-    },
-    inputForm: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        width: '70%',
-    },
-    text_1: {
-        color: '#131214',
-        textAlign: 'center',
-        fontSize: 32,
-        fontWeight: '700',
-        marginTop: 40,
-    },
-    text_2: {
-        color: '#898D8F',
-        textAlign: 'center',
-        fontSize: 18,
-        marginTop: 10,
-    },
-    text_3: {
-        color: '#898D8F',
-        textAlign: 'center',
-        fontSize: 18,
-        fontWeight: '600',
-
-    },
-
-    text_3_2: {
-        color: '#7257FF',
-        textAlign: 'center',
-        fontSize: 18,
-        fontWeight: '600',
-    },
-
-
-});
-
-
 
 export default VerifySmsScreen;

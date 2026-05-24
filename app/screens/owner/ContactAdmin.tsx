@@ -1,148 +1,105 @@
-import React from 'react'
-import { View, Text, StyleSheet, TouchableOpacity, Linking } from 'react-native'
-import { ContactAdminProps } from './RouterType'
-import Icon from 'react-native-vector-icons/FontAwesome';
-import IconFeather from 'react-native-vector-icons/Feather';
-import IconEvilIcons from 'react-native-vector-icons/EvilIcons';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import SimpleLineIcons from 'react-native-vector-icons/SimpleLineIcons';
+import React from 'react';
+import { View, Text, Alert, Linking, ScrollView } from 'react-native';
+import Feather from 'react-native-vector-icons/Feather';
+import { ContactAdminProps } from './RouterType';
+import { useTheme } from '../../theme/ThemeContext';
+import { Card, ScreenHeader } from '../../components';
+
+interface ContactItem {
+    label: string;
+    value: string;
+    icon: string;
+    onPress: () => void;
+}
 
 const ContactAdmin: React.FC<ContactAdminProps> = ({ navigation }) => {
-    const handlePress = (url: string) => {
-        Linking.openURL(url);
-    };
+    const t = useTheme();
+
+    const open = (url: string, errMsg: string) => () =>
+        Linking.openURL(url).catch(() => Alert.alert('Xatolik', errMsg));
+
+    const items: ContactItem[] = [
+        {
+            label: 'Telefon raqam',
+            value: '+998 99 842 79 79',
+            icon: 'phone',
+            onPress: open('tel:+998998427979', "Telefon raqamni ochib bo'lmadi"),
+        },
+        {
+            label: 'Telegram kanal',
+            value: '@Caravan_logistics',
+            icon: 'send',
+            onPress: open('https://t.me/Mgoziyev', "Telegram'ni ochib bo'lmadi"),
+        },
+        {
+            label: 'Telegram admin',
+            value: '@Caravan_admin',
+            icon: 'send',
+            onPress: open('https://t.me/M_goziyev', "Telegram'ni ochib bo'lmadi"),
+        },
+        {
+            label: 'Elektron pochta',
+            value: 'support@caravan.uz',
+            icon: 'mail',
+            onPress: open('mailto:support@caravan.uz', "Pochta'ni ochib bo'lmadi"),
+        },
+        {
+            label: 'Veb-sayt',
+            value: 'caravan.uz',
+            icon: 'globe',
+            onPress: open('https://caravan.uz', "Saytni ochib bo'lmadi"),
+        },
+    ];
 
     return (
-        <View style={styles.container_all}>
-            <View style={styles.header_con}>
-                <View style={{
-                    width: '6%'
+        <View style={{ flex: 1, backgroundColor: t.palette.bg }}>
+            <ScreenHeader title="Admin bilan bog'lanish" onBack={() => navigation.navigate('home')} />
+            <ScrollView contentContainerStyle={{ padding: t.spacing.md, paddingBottom: 100 }}>
+                <Text style={{
+                    color: t.palette.inkMuted,
+                    fontSize: t.typography.body,
+                    marginBottom: t.spacing.md,
+                    lineHeight: t.typography.body * t.typography.lineHeight,
                 }}>
-                    <Icon
-                        onPress={() => navigation.navigate('home')}
-                        name="angle-left" size={30} color="#7257FF" />
-                </View>
-                <Text style={styles.title}>
-                    Admin bilan bog'lanish
+                    Savol yoki muammo bo'lsa, qulay usul orqali biz bilan bog'laning
                 </Text>
-            </View>
 
-            <View style={styles.container}>
-                <View style={styles.contact}>
-                    <TouchableOpacity style={styles.link} onPress={() => Linking.openURL('tel:+998901234567')}>
-                        <View style={styles.textContainer}>
-                            <Text style={styles.text}>+998901234567</Text>
-                            <Text style={styles.subText}>Telefon raqam</Text>
+                {items.map((item, idx) => (
+                    <Card
+                        key={idx}
+                        onPress={item.onPress}
+                        style={{
+                            marginBottom: t.spacing.sm,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                        }}
+                    >
+                        <View style={{
+                            width: 48, height: 48, borderRadius: 24,
+                            backgroundColor: t.palette.primarySubtle,
+                            alignItems: 'center', justifyContent: 'center',
+                            marginRight: t.spacing.md,
+                        }}>
+                            <Feather name={item.icon as any} size={22} color={t.palette.primary} />
                         </View>
-                        <IconFeather name="phone-call" size={20} color="#898D8F" />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.link} onPress={() => Linking.openURL('tel:+998901234567')}>
-                        <View style={styles.textContainer}>
-                            <Text style={styles.text}>+998901234567</Text>
-                            <Text style={styles.subText}>Telefon raqam</Text>
+                        <View style={{ flex: 1 }}>
+                            <Text style={{
+                                color: t.palette.inkMuted,
+                                fontSize: t.typography.bodySm,
+                                marginBottom: 2,
+                            }}>{item.label}</Text>
+                            <Text style={{
+                                color: t.palette.ink,
+                                fontSize: t.typography.body,
+                                fontWeight: '700',
+                            }}>{item.value}</Text>
                         </View>
-                        <IconFeather name="phone-call" size={20} color="#898D8F" />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.link} onPress={() => Linking.openURL('https://t.me/Telegram kanali')}>
-                        <View style={styles.textContainer}>
-                            <Text style={styles.text}>Caravan_logistics</Text>
-                            <Text style={styles.subText}>Telegram kanali</Text>
-
-                        </View>
-                        <IconEvilIcons name="sc-telegram" size={26} color="#898D8F" />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.link} onPress={() => Linking.openURL('https://t.me/Caravan_admin')}>
-                        <View style={styles.textContainer}>
-                            <Text style={styles.text}>Caravan_admin</Text>
-                            <Text style={styles.subText}>Telegram lichkasi</Text>
-                        </View>
-                        <IconEvilIcons name="sc-telegram" size={26} color="#898D8F" />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.link} onPress={() => Linking.openURL('mailto:support@caravan.uz')}>
-                        <View style={styles.textContainer}>
-                            <Text style={styles.text}>support@caravan.uz</Text>
-                            <Text style={styles.subText}>Elektron pochta</Text>
-                        </View>
-                        <Ionicons name="mail-outline" size={20} color="#898D8F" />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.link} onPress={() => Linking.openURL('https://caravan.uz')}>
-                        <View style={styles.textContainer}>
-                            <Text style={styles.text}>caravan.uz</Text>
-                            <Text style={styles.subText}>Website</Text>
-                        </View>
-                        <SimpleLineIcons name="globe" size={20} color="#898D8F" />
-                    </TouchableOpacity>
-                </View>
-            </View>
+                        <Feather name="chevron-right" size={20} color={t.palette.inkSubtle} />
+                    </Card>
+                ))}
+            </ScrollView>
         </View>
+    );
+};
 
-    )
-}
-
-
-const styles = StyleSheet.create({
-    container_all: {
-        flex: 1,
-        backgroundColor: '#e6e8ea',
-    },
-    container: {
-        width: '100%',
-        backgroundColor: '#e6e8ea',
-        padding: 20,
-        flex: 1,
-    },
-
-    header_con: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fff',
-        borderBottomLeftRadius: 20,
-        borderBottomRightRadius: 20,
-        width: "100%",
-        paddingLeft: 15
-    },
-    title: {
-        color: '#131214',
-        textAlign: 'center',
-        fontSize: 20,
-        lineHeight: 100,
-        width: '90%',
-        fontWeight: '600',
-    },
-
-
-    contact: {
-        backgroundColor: '#fff',
-        padding: 20,
-        borderRadius: 10,
-        marginTop: 5
-    },
-    link: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingVertical: 20,
-        borderBottomWidth: 1,
-        borderBottomColor: '#ddd',
-    },
-    textContainer: {
-        flex: 1,
-    },
-    text: {
-        fontSize: 16,
-        color: '#131214',
-        fontWeight: '600'
-    },
-    subText: {
-        fontSize: 14,
-        color: '#898D8F',
-    }
-}
-);
-
-
-export default ContactAdmin
+export default ContactAdmin;

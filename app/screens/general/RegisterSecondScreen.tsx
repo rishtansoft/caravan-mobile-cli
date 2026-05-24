@@ -1,330 +1,188 @@
-import React, { useState, useRef, useEffect } from 'react';
-import {
-    View,
-    StyleSheet, TextInput,
-    TouchableOpacity,
-    Text, Animated,
-    Keyboard,
-    Alert,
-} from 'react-native';
-import Icon from 'react-native-vector-icons/FontAwesome';
-import { RegisterSecondProps } from './RouterType';
-import CustomDatePicker from '../ui/DatePIker/DatePIker';
-import UserTypeSelection from '../ui/ButtonUserRole/ButtonUserRole';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, KeyboardAvoidingView, Platform, Alert, Pressable } from 'react-native';
+import Feather from 'react-native-vector-icons/Feather';
 import axios from 'axios';
 import { API_URL } from '@env';
-import { StoreData, GetData, } from '../AsyncStorage/AsyncStorage';
+import { RegisterSecondProps } from './RouterType';
+import { StoreData, GetData } from '../AsyncStorage/AsyncStorage';
+import CustomDatePicker from '../ui/DatePIker/DatePIker';
+import { useTheme } from '../../theme/ThemeContext';
+import { Button, TextField, PhoneField, ScreenHeader } from '../../components';
 
+type Role = 'driver' | 'cargo_owner';
 
-enum UserType {
-    DRIVER = 'driver',
-    OWNER = 'cargo_owner',
+const PHONE_REGEX = /^998\d{9}$/;
+
+function formatDate(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
 }
 
 const RegisterSecondScreen: React.FC<RegisterSecondProps> = ({ navigation }) => {
-    const animatedValue = useRef(new Animated.Value(0)).current;
-    const [phone, setPhone] = useState<string>('');
-    const [phoneSecond, setPhoneSecond] = useState<string>('');
-    const [phoneSecondError, setPhoneSecondError] = useState<string>('');
-    const [phoneSecondIsFocused, setPhoneSecondIsFocused] = useState<boolean>(false);
-    const [date, setDate] = useState<Date | null>();
-    const [dateError, setDateError] = useState<string>('');
-    const [role, setRole] = useState<string>('');
-    const [roleError, setRoleError] = useState<string>('');
-    const [user_id, setUser_id] = useState<string>('');
-    const backgroundColor = animatedValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['#7257FF', '#462eba'], // 0 = 'blue', 1 = 'darkblue'
-    });
-    const [keyboardVisible, setKeyboardVisible] = useState(false);
+    const t = useTheme();
+    const [phone, setPhone] = useState('');
+    const [phoneSecond, setPhoneSecond] = useState('');
+    const [date, setDate] = useState<Date | null>(null);
+    const [role, setRole] = useState<Role | null>(null);
+    const [userId, setUserId] = useState('');
+
+    const [errPhoneSecond, setErrPhoneSecond] = useState<string | null>(null);
+    const [errDate, setErrDate] = useState<string | null>(null);
+    const [errRole, setErrRole] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        GetData('user_id').then((res) => {
-            if (res) {
-                // console.log(44, JSON.parse(res).user_id);
-                setUser_id(res)
-
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-
+        GetData('user_id').then((res) => { if (res) setUserId(res); });
         GetData('user_data').then((res) => {
-            if (res) {
-                setPhone(JSON.parse(res).phone)
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
+            if (res) try { setPhone(JSON.parse(res).phone); } catch {}
         });
     }, []);
 
-    useEffect(() => {
-        const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
-            setKeyboardVisible(true); // Klaviatura ochilganda true ga o'zgartirish
-        });
-        const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
-            setKeyboardVisible(false); // Klaviatura yopilganda false ga o'zgartirish
-        });
+    const submit = async () => {
+        let ok = true;
+        if (phoneSecond && !PHONE_REGEX.test(phoneSecond)) {
+            setErrPhoneSecond("Format noto'g'ri (998901234567)");
+            ok = false;
+        } else setErrPhoneSecond(null);
+        if (!date) { setErrDate("Tug'ilgan sanani tanlang"); ok = false; } else setErrDate(null);
+        if (!role) { setErrRole("Rolingizni tanlang"); ok = false; } else setErrRole(null);
+        if (!ok) return;
 
-        return () => {
-            // Listenerlarni tozalash
-            keyboardDidShowListener.remove();
-            keyboardDidHideListener.remove();
-        };
-    }, []);
-
-    const handlePressIn = () => {
-        // setIsPressed(true);
-        Animated.timing(animatedValue, {
-            toValue: 1, // Final holat (bosilganda)
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false, // ranglar uchun `useNativeDriver` false bo'lishi kerak
-        }).start();
-    };
-
-    const handlePressOut = () => {
-        // setIsPressed(false);
-        Animated.timing(animatedValue, {
-            toValue: 0, // Bosilmaganda dastlabki holatga qaytadi
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false,
-        }).start();
-    };
-
-
-    const phoneSecondInputFun = (values: string) => {
-        setPhoneSecond(values);
-        setPhoneSecondError('');
-    };
-
-    function formatDate(dateString: Date): string {
-        const date = new Date(dateString);
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    }
-
-    const handleDateChange = (date: Date) => {
-        setDate(date);
-        setDateError('');
-    };
-
-    const handleUserTypeSelect = (type: UserType) => {
-        setRole(type);
-        setRoleError('');
-    };
-    const phoneValidateFun = (value: string) => {
-        const phoneRegex = /^998\d{9}$/; // +998xxxxxxxxx phone format
-        if (value && phoneRegex.test(value)) {
-            return true;
-        } else {
-            return false;
+        setLoading(true);
+        try {
+            await axios.post(`${API_URL}/api/auth/register/complete`, {
+                phone_2: phoneSecond ? '+' + phoneSecond : '',
+                role,
+                birthday: formatDate(date!),
+                user_id: userId,
+            });
+            await StoreData('user_data_2', JSON.stringify({
+                phone_2: phoneSecond ? '+' + phoneSecond : '',
+                role,
+                birthday: date,
+                user_id: userId,
+            }));
+            navigation.navigate('verify_sms_screen');
+        } catch (error: any) {
+            Alert.alert('Xatolik', error?.response?.data?.message || "Ro'yxatdan o'tishni yakunlashda xatolik");
+        } finally {
+            setLoading(false);
         }
     };
-
-    const saveData = async () => {
-        if (
-            (phoneSecond && phoneSecond ? phoneValidateFun(phoneSecond) : true) && date && role
-        ) {
-            await axios.post(API_URL + '/api/auth/register/complete', {
-                "phone_2": phoneSecond ? '+' + phoneSecond : '',
-                "role": role,
-                "birthday": formatDate(date),
-                'user_id': user_id
-            }).then((res) => {
-                console.log(119, res.data);
-
-                StoreData('user_data_2', JSON.stringify({
-                    "phone_2": phoneSecond ? '+' + phoneSecond : '',
-                    "role": role,
-                    "birthday": date,
-                    'user_id': user_id
-                }));
-                navigation.navigate('verify_sms_screen');
-            }).catch((error) => {
-                const msg = error?.response?.data?.message || 'Ro\'yxatdan o\'tishni yakunlashda xatolik yuz berdi';
-                console.log(128, msg);
-                Alert.alert('Xatolik', msg);
-            })
-        } else {
-            console.log(150, date);
-
-            if (phoneSecond && !phoneValidateFun(phoneSecond)) {
-                setPhoneSecondError('Telefon raqam nato\'g\'ri kiritildi!');
-            } else {
-                setPhoneSecondError('');
-            }
-            if (!date) {
-                setDateError("Tug'ilgan kiritish shart");
-            } else {
-                setDateError('');
-            }
-
-        }
-    };
-
 
     return (
-        <View style={styles.container}>
-            <View>
-                <View style={styles.header_con}>
-                    <View style={{
-                        width: '6%'
-                    }}>
-                        <Icon onPress={() => navigation.navigate('register')} name="angle-left" size={30} color="#7257FF" />
-                    </View>
-                    <Text style={styles.text}>
-                        Ro'yxatdan o'tish
-                    </Text>
-                </View>
+        <View style={{ flex: 1, backgroundColor: t.palette.surface }}>
+            <ScreenHeader title="Ro'yxatdan o'tish (2/3)" onBack={() => navigation.navigate('register')} />
 
-                <View>
-                    <View >
-                        <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Telefon raqam</Text>
-                        <TextInput
-                            style={styles.inputDisebled}
-                            value={phone}
-                            editable={false}
-
-                        />
-                        <Text style={{ color: '#6E7375', marginTop: 6, lineHeight: 14 }}>Asosiy raqamingiz</Text>
-                    </View>
-
-
-                    <View style={{ marginTop: 18 }}>
-                        <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Qo'shimcha telefon raqam <Text style={styles.span_teg}>(ixtiyoriy)</Text></Text>
-                        <TextInput
-                            style={!phoneSecondIsFocused ? styles.input : styles.inputFocus}
-                            keyboardType={"numeric"}
-                            placeholderTextColor="#898D8F"
-                            value={phoneSecond}
-                            onChangeText={phoneSecondInputFun}
-                            placeholder="998 __  ___  __  __"
-                            onFocus={() => setPhoneSecondIsFocused(true)}
-                            onBlur={() => setPhoneSecondIsFocused(false)}
-
-                        />
-                        {phoneSecondError ? <Text style={styles.errorText}>{phoneSecondError}</Text> : null}
-                    </View>
-
-                    <View style={{ marginTop: 18 }}>
-                        <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Tug'ilgan sana</Text>
-                        <CustomDatePicker value={null} onDateChange={handleDateChange}></CustomDatePicker>
-                        {dateError ? <Text style={styles.errorText}>{dateError}</Text> : null}
-                    </View>
-                    <View style={{ flex: 1, marginTop: 18 }}>
-                        <UserTypeSelection onSelect={handleUserTypeSelect} />
-                        {roleError ? <Text style={styles.errorText}>{roleError}</Text> : null}
-
-                    </View>
-                </View>
-            </View>
-            {!keyboardVisible && <View>
-                <TouchableOpacity
-                    // style={isPressed styles.inbutton : styles.button}
-                    onPressIn={() => handlePressIn()}
-                    onPressOut={() => handlePressOut()}
-                    activeOpacity={1}
-                    onPress={saveData}
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView
+                    contentContainerStyle={{ padding: t.spacing.md, paddingBottom: t.spacing.xxl }}
+                    keyboardShouldPersistTaps="handled"
                 >
-                    <Animated.View style={[styles.button, { backgroundColor }]}>
-                        <Text
+                    <TextField
+                        label="Telefon raqam"
+                        value={phone}
+                        editable={false}
+                        hint="Asosiy raqamingiz"
+                    />
 
-                            style={styles.button_text}>
-                            Ro'yxatdan o'tish
-                        </Text>
-                    </Animated.View>
+                    <PhoneField
+                        label="Qo'shimcha telefon (ixtiyoriy)"
+                        value={phoneSecond}
+                        onChangeText={(v) => { setPhoneSecond(v.replace(/\D/g, '')); setErrPhoneSecond(null); }}
+                        error={errPhoneSecond}
+                        placeholder="998901234567"
+                    />
 
-                </TouchableOpacity>
-            </View>}
+                    <Text style={{
+                        color: t.palette.inkMuted,
+                        fontSize: t.typography.bodySm,
+                        fontWeight: '600',
+                        marginBottom: t.spacing.xs,
+                    }}>Tug'ilgan sana <Text style={{ color: t.palette.danger }}>*</Text></Text>
+                    <CustomDatePicker value={null} onDateChange={(d) => { setDate(d); setErrDate(null); }} />
+                    {errDate ? (
+                        <Text style={{ color: t.palette.danger, fontSize: t.typography.bodySm, marginTop: 4, fontWeight: '600' }}>{errDate}</Text>
+                    ) : null}
 
+                    <Text style={{
+                        color: t.palette.inkMuted,
+                        fontSize: t.typography.bodySm,
+                        fontWeight: '600',
+                        marginTop: t.spacing.md,
+                        marginBottom: t.spacing.xs,
+                    }}>Siz kimsiz? <Text style={{ color: t.palette.danger }}>*</Text></Text>
+                    <View style={{ flexDirection: 'row', gap: t.spacing.sm }}>
+                        <RoleCard
+                            selected={role === 'driver'}
+                            onPress={() => { setRole('driver'); setErrRole(null); }}
+                            icon="truck"
+                            title="Haydovchi"
+                            desc="Yuk olib boraman"
+                        />
+                        <RoleCard
+                            selected={role === 'cargo_owner'}
+                            onPress={() => { setRole('cargo_owner'); setErrRole(null); }}
+                            icon="package"
+                            title="Yuk egasi"
+                            desc="Yuk yuboraman"
+                        />
+                    </View>
+                    {errRole ? (
+                        <Text style={{ color: t.palette.danger, fontSize: t.typography.bodySm, marginTop: 4, fontWeight: '600' }}>{errRole}</Text>
+                    ) : null}
+                </ScrollView>
 
+                <View style={{
+                    padding: t.spacing.md,
+                    paddingBottom: t.spacing.lg,
+                    borderTopWidth: 1,
+                    borderTopColor: t.palette.border,
+                    backgroundColor: t.palette.surface,
+                }}>
+                    <Button
+                        title="Davom etish"
+                        size="lg"
+                        loading={loading}
+                        onPress={submit}
+                        rightIcon={<Feather name="arrow-right" size={20} color="#fff" />}
+                    />
+                </View>
+            </KeyboardAvoidingView>
         </View>
     );
 };
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-        padding: 10,
-        position: 'relative',
-        justifyContent: 'space-between',
-    },
-    header_con: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
 
-    },
-    span_teg: {
-        color: '#C1C4C6',
-        fontWeight: '500',
-    },
-    text: {
-        color: '#131214',
-        textAlign: 'center',
-        fontSize: 20,
-        lineHeight: 100,
-        width: '90%',
-        fontWeight: '600',
-    },
-    input: {
-        borderColor: '#E6E9EB',
-        width: '100%',
-        borderWidth: 1,
-        color: '#131214',
-        borderRadius: 8,
-        paddingLeft: 15,
-    },
-    inputDisebled: {
-        borderColor: '#C1C4C6',
-        width: '100%',
-        borderWidth: 1,
-        color: '#898D8F',
-        borderRadius: 8,
-        paddingLeft: 15,
-        backgroundColor: '#DADDDE',
-    },
-
-    inputFocus: {
-        borderColor: '#7257FF',
-        width: '100%',
-        borderWidth: 2,
-        color: '#131214',
-        borderRadius: 8,
-        paddingLeft: 15,
-        shadowColor: '#7257FF',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.5,
-        shadowRadius: 1,
-        elevation: 1,
-
-    },
-    errorText: {
-        color: 'red',
-        marginTop: 6,
-        lineHeight: 14,
-    },
-
-
-    button: {
-        backgroundColor: '#7257FF',
-        padding: 9,
-        margin: 10,
-        borderRadius: 20,
-        cursor: 'pointer',
-    },
-    button_text: {
-        color: '#fff',
-        textAlign: 'center',
-        fontSize: 20,
-        width: '100%',
-    },
-
-
-});
-
-
+function RoleCard({ selected, onPress, icon, title, desc }: { selected: boolean; onPress: () => void; icon: string; title: string; desc: string }) {
+    const t = useTheme();
+    return (
+        <Pressable
+            onPress={onPress}
+            android_ripple={{ color: t.palette.primarySubtle }}
+            style={{
+                flex: 1,
+                padding: t.spacing.md,
+                borderRadius: t.radius.lg,
+                borderWidth: 2,
+                borderColor: selected ? t.palette.primary : t.palette.border,
+                backgroundColor: selected ? t.palette.primarySubtle : t.palette.surface,
+                alignItems: 'center',
+            }}
+        >
+            <View style={{
+                width: 56, height: 56, borderRadius: 28,
+                backgroundColor: selected ? t.palette.primary : t.palette.primarySubtle,
+                alignItems: 'center', justifyContent: 'center',
+                marginBottom: t.spacing.xs,
+            }}>
+                <Feather name={icon as any} size={28} color={selected ? '#fff' : t.palette.primary} />
+            </View>
+            <Text style={{ color: t.palette.ink, fontSize: t.typography.body, fontWeight: '700' }}>{title}</Text>
+            <Text style={{ color: t.palette.inkMuted, fontSize: t.typography.bodySm, marginTop: 2 }}>{desc}</Text>
+        </Pressable>
+    );
+}
 
 export default RegisterSecondScreen;

@@ -15,19 +15,19 @@ interface Slide {
 const slides: Slide[] = [
     {
         key: '1',
-        image: require('../../assets/img/silder.png'),
+        image: require('../../assets/img/onboarding/slide1_truck.png'),
         text: "Yuk topish endi oson",
         sub_text: "Caravan bilan O'zbekiston bo'ylab yuk topish va olib o'tish bir necha qadamda.",
     },
     {
         key: '2',
-        image: require('../../assets/img/silder.png'),
+        image: require('../../assets/img/onboarding/slide2_driver.png'),
         text: 'Ishonchli haydovchilar',
         sub_text: "Tasdiqlangan haydovchilar bilan yukingizni xavfsiz manzilga yetkazing.",
     },
     {
         key: '3',
-        image: require('../../assets/img/silder.png'),
+        image: require('../../assets/img/onboarding/slide3_tracking.png'),
         text: 'Real vaqtda kuzating',
         sub_text: "Yukingiz qaerda — har lahzada xaritada ko'rib turing.",
     },

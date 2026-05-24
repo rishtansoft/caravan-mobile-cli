@@ -1,417 +1,133 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-    Text, Alert,
-    View, StyleSheet,
-    ScrollView,
-    TouchableOpacity,
-    Animated,
-    TextInput,
-    Keyboard
-} from 'react-native';
-import { ProfileDataUpdateProps } from './RouterType';
-import Icon from 'react-native-vector-icons/FontAwesome';
+import React, { useState, useEffect } from 'react';
+import { View, Text, ScrollView, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import Feather from 'react-native-vector-icons/Feather';
 import axios from 'axios';
+import { ProfileDataUpdateProps } from './RouterType';
 import { GetData } from '../AsyncStorage/AsyncStorage';
 import { API_URL } from '@env';
 import CustomDatePicker from '../ui/DatePIker/DatePIker';
+import { useTheme } from '../../theme/ThemeContext';
+import { Button, TextField, PhoneField, ScreenHeader } from '../../components';
 
-const showErrorAlert = (message: string) => {
-    Alert.alert('Xatolik', message, [{ text: 'OK', onPress: () => console.log('OK bosildi') }]);
-};
+const PHONE_REGEX = /^998\d{9}$/;
+
+function formatDate(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
 
 const ProfileDataUpdate: React.FC<ProfileDataUpdateProps> = ({ navigation }) => {
+    const t = useTheme();
+    const [name, setName] = useState('');
+    const [nameLastname, setNameLastname] = useState('');
+    const [phoneSecond, setPhoneSecond] = useState('');
+    const [date, setDate] = useState<Date | null>(null);
+    const [dateValue, setDateValue] = useState('');
+    const [address, setAddress] = useState('');
+    const [userId, setUserId] = useState('');
+    const [token, setToken] = useState('');
 
-    const [name, setName] = useState<string>('');
-    const [nameError, setNameError] = useState<string>('');
-    const [nameIsFocused, setNameIsFocused] = useState<boolean>(false);
-    const [nameLastname, setNameLastname] = useState<string>('');
-    const [nameLastnameError, setNameLastnameError] = useState<string>('');
-    const [nameLastnameIsFocused, setNameLastnameIsFocused] = useState<boolean>(false);
-    const animatedValue = useRef(new Animated.Value(0)).current;
-    const [phoneSecond, setPhoneSecond] = useState<string>('');
-    const [phoneSecondError, setPhoneSecondError] = useState<string>('');
-    const [phoneSecondIsFocused, setPhoneSecondIsFocused] = useState<boolean>(false);
-    const [date, setDate] = useState<Date | null>();
-    const [dateError, setDateError] = useState<string>('');
-    const [dateValue, setDateValue] = useState<string>('');
-    const [user_id, setUser_id] = useState<string>('');
-    const [token, setToken] = useState<string>('');
-    const [keyboardVisible, setKeyboardVisible] = useState(false);
-
-    const [address, setAddress] = useState<string>('');
-    const [addressError, setAddressError] = useState<string>('');
-    const [addressIsFocused, setAddressIsFocused] = useState<boolean>(false);
-
-
+    const [errName, setErrName] = useState<string | null>(null);
+    const [errLastname, setErrLastname] = useState<string | null>(null);
+    const [errPhone, setErrPhone] = useState<string | null>(null);
+    const [errDate, setErrDate] = useState<string | null>(null);
+    const [errAddress, setErrAddress] = useState<string | null>(null);
+    const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        GetData('user_id').then((res) => {
-            if (res) {
-                // console.log(44, JSON.parse(res).user_id);
-                setUser_id(res)
-
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-        GetData('token').then((res) => {
-            if (res) {
-                setToken(res)
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
+        GetData('user_id').then((r) => r && setUserId(r));
+        GetData('token').then((r) => r && setToken(r));
     }, []);
 
     useEffect(() => {
-        if (user_id && token) {
-            axios.get(API_URL + `/api/auth/get-profile?user_id=${user_id}`, {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            }).then((res) => {
-                console.log(73, res.data);
-                setName(res.data.firstname)
-                setNameLastname(res.data.lastname)
-                if (res.data?.birthday) {
-                    setDateValue(res.data.birthday)
-                }
-                if (res.data?.phone_2) {
-                    setPhoneSecond(res.data.phone_2.slice(1))
-                }
-                if (res.data?.address) {
-                    setAddress(res.data.address)
-                }
-            }).catch((error) => {
-                console.log(76, error);
-
-                showErrorAlert(error?.response?.data?.message)
-            })
-        }
-
-    }, [user_id, token]);
-
-    useEffect(() => {
-        const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
-            setKeyboardVisible(true); // Klaviatura ochilganda true ga o'zgartirish
+        if (!userId || !token) return;
+        axios.get(`${API_URL}/api/auth/get-profile?user_id=${userId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+        }).then((res) => {
+            setName(res.data.firstname || '');
+            setNameLastname(res.data.lastname || '');
+            if (res.data?.birthday) setDateValue(res.data.birthday);
+            if (res.data?.phone_2) setPhoneSecond(res.data.phone_2.slice(1));
+            if (res.data?.address) setAddress(res.data.address);
         });
-        const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
-            setKeyboardVisible(false); // Klaviatura yopilganda false ga o'zgartirish
-        });
+    }, [userId, token]);
 
-        return () => {
-            // Listenerlarni tozalash
-            keyboardDidShowListener.remove();
-            keyboardDidHideListener.remove();
-        };
-    }, []);
+    const submit = async () => {
+        let ok = true;
+        if (!name || /^\s*$/.test(name)) { setErrName('Ismni kiriting'); ok = false; } else setErrName(null);
+        if (!nameLastname || /^\s*$/.test(nameLastname)) { setErrLastname('Familiyani kiriting'); ok = false; } else setErrLastname(null);
+        if (phoneSecond && !PHONE_REGEX.test(phoneSecond)) { setErrPhone("Format noto'g'ri"); ok = false; } else setErrPhone(null);
+        if (!address || /^\s*$/.test(address)) { setErrAddress('Manzilni kiriting'); ok = false; } else setErrAddress(null);
+        if (!date && !dateValue) { setErrDate("Tug'ilgan sanani tanlang"); ok = false; } else setErrDate(null);
+        if (!ok) return;
 
-    const handlePressIn = () => {
-        // setIsPressed(true);
-        Animated.timing(animatedValue, {
-            toValue: 1, // Final holat (bosilganda)
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false, // ranglar uchun `useNativeDriver` false bo'lishi kerak
-        }).start();
-    };
-    const handlePressOut = () => {
-        // setIsPressed(false);
-        Animated.timing(animatedValue, {
-            toValue: 0, // Bosilmaganda dastlabki holatga qaytadi
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false,
-        }).start();
-    };
-    const nameInputFun = (values: string) => {
-        setName(values);
-        setNameError('');
-    };
-    const nameLastnameInputFun = (values: string) => {
-        setNameLastname(values);
-        setNameLastnameError('');
-    };
-
-    const addressInputFun = (values: string) => {
-        setAddress(values);
-        setAddressError('');
-    };
-
-
-    const backgroundColor = animatedValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['#7257FF', '#462eba'], // 0 = 'blue', 1 = 'darkblue'
-    });
-    const phoneValidateFun = (value: string) => {
-        const phoneRegex = /^998\d{9}$/; // +998xxxxxxxxx phone format
-        if (value && phoneRegex.test(value)) {
-            return true;
-        } else {
-            return false;
+        setLoading(true);
+        try {
+            await axios.post(
+                `${API_URL}/api/auth/update-owner-profile?user_id=${userId}`,
+                {
+                    lastname: nameLastname,
+                    firstname: name,
+                    phone_2: phoneSecond ? '+' + phoneSecond : null,
+                    birthday: date ? formatDate(date) : dateValue,
+                    address,
+                },
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+            navigation.navigate('profile');
+        } catch (e: any) {
+            Alert.alert('Xatolik', e?.response?.data?.message || "Saqlab bo'lmadi");
+        } finally {
+            setLoading(false);
         }
     };
-
-    const phoneSecondInputFun = (values: string) => {
-        setPhoneSecond(values);
-        setPhoneSecondError('');
-    };
-    const handleDateChange = (date: Date) => {
-        setDate(date);
-        setDateError('');
-    };
-
-    function formatDate(dateString: Date): string {
-        const date = new Date(dateString);
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    }
-
-    const updateDataFun = () => {
-        if (name && nameLastname && (phoneSecond && phoneSecond ? phoneValidateFun(phoneSecond) : true
-            && (date || dateValue) && address
-        )) {
-            const resdata = {
-                lastname: nameLastname,
-                firstname: name,
-                phone_2: phoneSecond ? '+' + phoneSecond : null,
-                birthday: date ? formatDate(date) : dateValue,
-                address: address
-            }
-            console.log(183, resdata);
-
-            if (token && user_id) {
-                axios.post(API_URL + `/api/auth/update-owner-profile?user_id=${user_id}`, resdata, {
-                    headers: {
-                        Authorization: `Bearer ${token}`
-                    }
-                }).then((res) => {
-                    console.log(166, res.data);
-                    navigation.navigate('profile')
-
-                }).catch((error) => {
-                    console.log(error?.response?.data?.message);
-                })
-            }
-
-        } else {
-            if (phoneSecond && !phoneValidateFun(phoneSecond)) {
-                setPhoneSecondError('Telefon raqam nato\'g\'ri kiritildi!');
-            } else {
-                setPhoneSecondError('');
-            }
-            if (!name || /^\s*$/.test(name)) {
-                setNameError('Ism kiritish shart');
-            } else {
-                setNameError('');
-            }
-            if (!nameLastname || /^\s*$/.test(nameLastname)) {
-                setNameLastnameError('Familya kiritish shart');
-            } else {
-                setNameLastnameError('');
-            }
-            if (!address || /^\s*$/.test(address)) {
-                setAddressError('Manzil kiritish shart');
-            } else {
-                setAddressError('');
-            }
-
-            if (!date && !dateValue) {
-                setDateError("Tug'ilgan kiritish shart");
-            } else {
-                setDateError('');
-            }
-        }
-    }
-
-
 
     return (
-        <View style={styles.container_all}>
-            <View style={styles.header_con}>
+        <View style={{ flex: 1, backgroundColor: t.palette.surface }}>
+            <ScreenHeader title="Profilni tahrirlash" onBack={() => navigation.navigate('profile')} />
+
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView
+                    contentContainerStyle={{ padding: t.spacing.md, paddingBottom: t.spacing.xxl }}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <TextField label="Ism" required value={name} onChangeText={(v) => { setName(v); setErrName(null); }} error={errName} autoCapitalize="words" />
+                    <TextField label="Familiya" required value={nameLastname} onChangeText={(v) => { setNameLastname(v); setErrLastname(null); }} error={errLastname} autoCapitalize="words" />
+                    <PhoneField label="Qo'shimcha telefon" value={phoneSecond} onChangeText={(v) => { setPhoneSecond(v.replace(/\D/g, '')); setErrPhone(null); }} error={errPhone} />
+                    <TextField label="Manzil" required value={address} onChangeText={(v) => { setAddress(v); setErrAddress(null); }} error={errAddress} placeholder="Toshkent shahri, Yunusobod" />
+
+                    <Text style={{
+                        color: t.palette.inkMuted,
+                        fontSize: t.typography.bodySm,
+                        fontWeight: '600',
+                        marginBottom: t.spacing.xs,
+                    }}>Tug'ilgan sana <Text style={{ color: t.palette.danger }}>*</Text></Text>
+                    <CustomDatePicker value={null} onDateChange={(d) => { setDate(d); setErrDate(null); }} />
+                    {errDate ? (
+                        <Text style={{ color: t.palette.danger, fontSize: t.typography.bodySm, marginTop: 4, fontWeight: '600' }}>{errDate}</Text>
+                    ) : null}
+                </ScrollView>
+
                 <View style={{
-                    width: '6%'
+                    padding: t.spacing.md,
+                    paddingBottom: t.spacing.lg,
+                    borderTopWidth: 1,
+                    borderTopColor: t.palette.border,
+                    backgroundColor: t.palette.surface,
                 }}>
-                    <Icon
-                        onPress={() => navigation.navigate('profile')}
-                        name="angle-left" size={30} color="#7257FF" />
-                </View>
-                <Text style={styles.title}>
-                    Shaxsiy ma'lumotlar
-                </Text>
-            </View>
-            <ScrollView
-                style={styles.container}>
-                <View style={{ marginTop: 18 }}>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Ism</Text>
-                    <TextInput
-                        style={!nameIsFocused ? styles.input : styles.inputFocus}
-                        placeholderTextColor="#898D8F"
-                        value={name}
-                        onChangeText={nameInputFun}
-                        placeholder="Ismingizni kiriting"
-                        onFocus={() => setNameIsFocused(true)}
-                        onBlur={() => setNameIsFocused(false)}
+                    <Button
+                        title="Saqlash"
+                        size="lg"
+                        loading={loading}
+                        onPress={submit}
+                        leftIcon={<Feather name="check" size={20} color="#fff" />}
                     />
-                    {nameError ? <Text style={styles.errorText}>{nameError}</Text> : null}
                 </View>
-                <View style={{ marginTop: 18 }}>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Familya</Text>
-                    <TextInput
-                        style={!nameLastnameIsFocused ? styles.input : styles.inputFocus}
-                        placeholderTextColor="#898D8F"
-                        value={nameLastname}
-                        onChangeText={nameLastnameInputFun}
-                        placeholder="Familyangizni kiriting"
-                        onFocus={() => setNameLastnameIsFocused(true)}
-                        onBlur={() => setNameLastnameIsFocused(false)}
-                    />
-                    {nameLastnameError ? <Text style={styles.errorText}>{nameLastnameError}</Text> : null}
-                </View>
-                <View style={{ marginTop: 18 }}>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Qo'shimcha telefon raqam <Text style={styles.span_teg}>(ixtiyoriy)</Text></Text>
-                    <TextInput
-                        style={!phoneSecondIsFocused ? styles.input : styles.inputFocus}
-                        keyboardType={"numeric"}
-                        placeholderTextColor="#898D8F"
-                        value={phoneSecond}
-                        onChangeText={phoneSecondInputFun}
-                        placeholder="+998 __  ___  __  __"
-                        onFocus={() => setPhoneSecondIsFocused(true)}
-                        onBlur={() => setPhoneSecondIsFocused(false)}
-
-                    />
-                    {phoneSecondError ? <Text style={styles.errorText}>{phoneSecondError}</Text> : null}
-                </View>
-                <View style={{ marginTop: 18 }}>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Manzil</Text>
-                    <TextInput
-                        style={!addressIsFocused ? styles.input : styles.inputFocus}
-                        placeholderTextColor="#898D8F"
-                        value={address}
-                        onChangeText={addressInputFun}
-                        placeholder="Manzilizni kiring"
-                        onFocus={() => setAddressIsFocused(true)}
-                        onBlur={() => setAddressIsFocused(false)}
-                    />
-                    {addressError ? <Text style={styles.errorText}>{addressError}</Text> : null}
-                </View>
-
-                <View style={{ marginTop: 18, marginBottom: 20 }}>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Tug'ilgan sana</Text>
-                    <CustomDatePicker value={dateValue} onDateChange={handleDateChange}></CustomDatePicker>
-                    {dateError ? <Text style={styles.errorText}>{dateError}</Text> : null}
-                </View>
-
-
-            </ScrollView>
-
-            {
-                !keyboardVisible ? (<View>
-                    <TouchableOpacity
-                        // style={isPressed styles.inbutton : styles.button}
-                        onPressIn={() => handlePressIn()}
-                        onPressOut={() => handlePressOut()}
-                        activeOpacity={1}
-                        onPress={updateDataFun}
-                    >
-                        <Animated.View style={[styles.button, { backgroundColor }]}>
-                            <Text
-
-                                style={styles.button_text}>
-                                Ro'yxatdan o'tish
-                            </Text>
-                        </Animated.View>
-
-                    </TouchableOpacity>
-
-                </View>) : null
-            }
-
-            {
-                !keyboardVisible ? (<View style={{ marginTop: 20 }}></View>
-                ) : (<View style={{ marginTop: 0 }}></View>
-                )
-            }
-
-
-
+            </KeyboardAvoidingView>
         </View>
     );
 };
 
 export default ProfileDataUpdate;
-
-const styles = StyleSheet.create({
-    container_all: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
-    container: {
-        width: '100%',
-        backgroundColor: '#FFFFFF',
-        paddingHorizontal: 10,
-        paddingVertical: 10,
-        paddingBottom: 30,
-        flex: 1,
-    },
-    header_con: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-        width: "100%",
-        paddingLeft: 15
-    },
-    title: {
-        color: '#131214',
-        textAlign: 'center',
-        fontSize: 20,
-        lineHeight: 100,
-        width: '90%',
-        fontWeight: '600',
-    },
-    input: {
-        borderColor: '#E6E9EB',
-        width: '100%',
-        borderWidth: 1,
-        color: '#131214',
-        borderRadius: 8,
-        paddingLeft: 15,
-    },
-    inputFocus: {
-        borderColor: '#7257FF',
-        width: '100%',
-        borderWidth: 2,
-        color: '#131214',
-        borderRadius: 8,
-        paddingLeft: 15,
-        shadowColor: '#7257FF',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.5,
-        shadowRadius: 1,
-        elevation: 1,
-    },
-    span_teg: {
-        color: '#C1C4C6',
-        fontWeight: '500',
-    },
-    errorText: {
-        color: 'red',
-        marginTop: 6,
-        lineHeight: 14,
-    },
-    button: {
-        backgroundColor: '#7257FF',
-        padding: 9,
-        margin: 10,
-        borderRadius: 20,
-        cursor: 'pointer',
-        marginVertical: 60
-    },
-    button_text: {
-        color: '#fff',
-        textAlign: 'center',
-        fontSize: 20,
-        width: '100%',
-    },
-});

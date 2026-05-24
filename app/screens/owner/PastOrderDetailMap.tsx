@@ -8,6 +8,7 @@ import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import { HistoryDetailMapProps } from './RouterType';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import Fontisto from 'react-native-vector-icons/Octicons'; //arrow-switch
+import { ScreenHeader } from '../../components';
 
 MapboxGl.setAccessToken(MAPBOXGL_TOKEN);
 
@@ -279,18 +280,10 @@ const ActiveOrderMap: React.FC<HistoryDetailMapProps> = ({ route, navigation }) 
                 </TouchableOpacity>
             ) : null}
 
-            <View style={styles.header_con}>
-                <View style={{
-                    width: '6%'
-                }}>
-                    <Icon
-                        onPress={() => navigation.navigate('active_loads_detail', { itemId: itemId })}
-                        name="angle-left" size={30} color="#7257FF" />
-                </View>
-                <Text style={styles.title}>
-                    Buyurtma #{itemId.slice(0, 8)}
-                </Text>
-            </View>
+            <ScreenHeader
+                title={`Buyurtma #${itemId.slice(0, 8)}`}
+                onBack={() => navigation.navigate('active_loads_detail', { itemId: itemId })}
+            />
 
             <MapboxGl.MapView style={styles.map}>
                 <MapboxGl.Camera

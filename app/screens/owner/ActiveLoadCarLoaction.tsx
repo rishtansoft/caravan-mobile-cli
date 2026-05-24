@@ -15,6 +15,7 @@ import { API_URL } from '@env';
 import FontAwesomeIcon from "react-native-vector-icons/FontAwesome";
 import EvilIcons from 'react-native-vector-icons/MaterialIcons'; // EvilIcons qo'shildi
 import SocketService from '../ui/Socket/index';
+import { ScreenHeader } from '../../components';
 
 MapboxGl.setAccessToken(MAPBOXGL_TOKEN);
 
@@ -278,26 +279,18 @@ const ActiveLoadCarLoaction: React.FC<ActiveLoadsCarProps> = ({ route, navigatio
         <View style={styles.container_all}>
 
 
-            <View style={styles.header_con}>
-                <View style={{
-                    width: '6%'
-                }}>
-                    <Icon
-                        onPress={() => navigation.navigate('active_loads_detail', { itemId: itemId })}
-                        name="angle-left" size={30} color="#7257FF" />
-                </View>
-                <Text style={styles.title}>
-                    Buyurtma #{itemId.slice(0, 8)}
-                </Text>
-                <TouchableOpacity onPress={() => {
-                    setDataUpdate(true)
-                    setIsLoading(true)
-                }}>
-                    <FontAwesomeIcon
-                        name="refresh" size={25} color={"#7257FF"} />
-                </TouchableOpacity>
-
-            </View>
+            <ScreenHeader
+                title={`Buyurtma #${itemId.slice(0, 8)}`}
+                onBack={() => navigation.navigate('active_loads_detail', { itemId: itemId })}
+                rightSlot={
+                    <TouchableOpacity
+                        onPress={() => { setDataUpdate(true); setIsLoading(true); }}
+                        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                    >
+                        <FontAwesomeIcon name="refresh" size={22} color="#7257FF" />
+                    </TouchableOpacity>
+                }
+            />
 
             <SingleLocationMap
                 latitude={liveLocation ? liveLocation.latitude : Number(locations[0].latitude)}

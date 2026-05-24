@@ -11,3 +11,5 @@ export { default as LoadingScreen } from './LoadingScreen';
 export { default as ErrorBanner } from './ErrorBanner';
 export { default as ConfirmDialog } from './ConfirmDialog';
 export { default as StatusBadge, statusLabel } from './StatusBadge';
+export { default as OTPField } from './OTPField';
+export { default as StepProgress } from './StepProgress';

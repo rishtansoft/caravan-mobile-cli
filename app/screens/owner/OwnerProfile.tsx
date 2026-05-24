@@ -1,23 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, RefreshControl, Alert, Platform, Modal, ScrollView } from 'react-native';
-import { ProfileProps } from './RouterType';
-import Icon from 'react-native-vector-icons/FontAwesome';
-import Ionicons from 'react-native-vector-icons/Ionicons';
-import { launchCamera, launchImageLibrary, ImageLibraryOptions, CameraOptions, Asset } from 'react-native-image-picker';
+import {
+    View, Text, Image, Pressable, ScrollView, RefreshControl, Alert, Platform, Modal,
+} from 'react-native';
+import Feather from 'react-native-vector-icons/Feather';
+import { launchImageLibrary, ImageLibraryOptions, Asset } from 'react-native-image-picker';
+import axios from 'axios';
 import { handleLogout } from '../../store/Logout';
 import CustomSwitch from '../ui/switch/Switch';
 import LanguageSelector from '../ui/Languch/LanguageSelector';
-import axios from 'axios';
+import EditProfileModal from '../ui/EditProfileModal/EditProfileModal';
 import { GetData } from '../AsyncStorage/AsyncStorage';
 import { API_URL } from '@env';
-import EditProfileModal from '../ui/EditProfileModal/EditProfileModal';
-
-const MAX_IMAGE_SIZE = 200 * 1024; // 200 KB
-
-const showErrorAlert = (message: string) => {
-    Alert.alert('Xatolik', message, [{ text: 'OK', onPress: () => console.log('OK bosildi') }]);
-};
-
+import { ProfileProps } from './RouterType';
+import { useTheme } from '../../theme/ThemeContext';
+import { Button, Card, ScreenHeader } from '../../components';
 
 interface ImageUploadResponse {
     didCancel?: boolean;
@@ -25,600 +21,245 @@ interface ImageUploadResponse {
     errorMessage?: string;
     assets?: Asset[];
 }
-const uploadImageToAPI = async (imageUri: string, userId: string, authToken: string,) => {
-    try {
-        const imageSize = await getImageSize(imageUri);
-        if (imageSize > MAX_IMAGE_SIZE) {
-            showErrorAlert('Rasm hajmi 200 KB dan oshmasligi kerak');
-            return;
-        }
 
-        const formData = new FormData();
-        const fileName = imageUri.split('/').pop() || 'photo.jpg';
-        const match = /\.(\w+)$/.exec(fileName);
-        const type = match ? `image/${match[1]}` : 'image/jpeg';
-
-        formData.append('file', {
-            uri: Platform.OS === 'android' ? imageUri : imageUri.replace('file://', ''),
-            type: type,
-            name: fileName,
-        } as any);
-
-        const config = {
-            method: 'post',
-            maxBodyLength: Infinity,
-            url: `${API_URL}/api/auth/upload-profile-picture?user_id=${userId}`,
-            headers: {
-                'Authorization': `Bearer ${authToken}`,
-                'Content-Type': 'multipart/form-data',
-            },
-            data: formData,
-        };
-
-        const response = await axios.request(config);
-        return response.data;
-    } catch (error) {
-        console.error('Error uploading image:', error);
-        throw error;
-    }
-};
-const getImageSize = async (imageUri: string): Promise<number> => {
-    try {
-        const response = await axios.get(imageUri, { responseType: 'blob' });
-        return response.data.size;
-    } catch (error) {
-        console.error('Rasm hajmini olishda xatolik:', error);
-        return 0;
-    }
+const uploadImageToAPI = async (imageUri: string, userId: string, authToken: string) => {
+    const formData = new FormData();
+    const fileName = imageUri.split('/').pop() || 'photo.jpg';
+    const match = /\.(\w+)$/.exec(fileName);
+    const type = match ? `image/${match[1]}` : 'image/jpeg';
+    formData.append('file', {
+        uri: Platform.OS === 'android' ? imageUri : imageUri.replace('file://', ''),
+        type, name: fileName,
+    } as any);
+    return axios.request({
+        method: 'post',
+        maxBodyLength: Infinity,
+        url: `${API_URL}/api/auth/upload-profile-picture?user_id=${userId}`,
+        headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'multipart/form-data' },
+        data: formData,
+    }).then((r) => r.data);
 };
 
 const OwnerProfile: React.FC<ProfileProps> = ({ navigation }) => {
-    const [nightMode, setNightMode] = useState<boolean>(false);
-    const [bacFonFun, setBacFonFun] = useState<boolean>(true);
-    const [user_id, setUser_id] = useState<string>('');
-    const [token, setToken] = useState<string>('');
+    const t = useTheme();
     const [currentLanguage, setCurrentLanguage] = useState('uz');
-    const [name, setName] = useState<string>('');
-    const [nameLastname, setNameLastname] = useState<string>('');
-    const [phone, setPhone] = useState<string>('');
-    const [modalVisible, setModalVisible] = useState(false);
-    const [profileImage, setProfileImage] = useState<string | null>(null);
+    const [name, setName] = useState('');
+    const [nameLastname, setNameLastname] = useState('');
+    const [phone, setPhone] = useState('');
+    const [userId, setUserId] = useState('');
+    const [token, setToken] = useState('');
+    const [imgUrl, setImgUrl] = useState<string | null>(null);
     const [imageChangeModal, setImageChangeModal] = useState(false);
-    const [img_url, setImg_url] = useState<string | null>(null);
-    const [dataUpdate, setDataUpdate] = useState<boolean>(false);
-    const [unique_id, setUnique_id] = useState<string>('');
+    const [modalVisible, setModalVisible] = useState(false);
+    const [uniqueId, setUniqueId] = useState('');
     const [refreshing, setRefreshing] = useState(false);
 
     useEffect(() => {
-        GetData('user_id').then((res) => {
-            if (res) {
-                // console.log(44, JSON.parse(res).user_id);
-                setUser_id(res)
-
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-        GetData('unique_id').then((res) => {
-            if (res) {
-                // console.log(44, JSON.parse(res).user_id);
-                setUnique_id(res)
-
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-        GetData('token').then((res) => {
-            if (res) {
-                setToken(res)
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
+        GetData('user_id').then((r) => r && setUserId(r));
+        GetData('token').then((r) => r && setToken(r));
+        GetData('unique_id').then((r) => r && setUniqueId(r));
     }, []);
 
-
-    useEffect(() => {
-        if (user_id && token) {
-            axios.get(API_URL + `/api/auth/get-profile?user_id=${user_id}`, {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            }).then((res) => {
-                setName(res.data.firstname)
-                setNameLastname(res.data.lastname)
-                setPhone(res.data.phone)
-                if (res.data?.user_img) {
-                    setImg_url(res.data.user_img)
-                }
-
-            }).catch((error) => {
-                console.log(76, error);
-
-                showErrorAlert(error?.response?.data?.message)
-            })
+    const fetchProfile = useCallback(async () => {
+        if (!userId || !token) return;
+        try {
+            const res = await axios.get(
+                `${API_URL}/api/auth/get-profile?user_id=${userId}`,
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+            setName(res.data.firstname || '');
+            setNameLastname(res.data.lastname || '');
+            setPhone(res.data.phone || '');
+            if (res.data?.user_img) setImgUrl(res.data.user_img);
+        } catch (e: any) {
+            Alert.alert('Xatolik', e?.response?.data?.message || "Profilni yuklab bo'lmadi");
+        } finally {
+            setRefreshing(false);
         }
+    }, [userId, token]);
 
-    }, [user_id, token]);
+    useEffect(() => { fetchProfile(); }, [fetchProfile]);
 
-    useEffect(() => {
-        if (user_id && token && dataUpdate) {
-            axios.get(API_URL + `/api/auth/get-profile?user_id=${user_id}`, {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
-            }).then((res) => {
-                setName(res.data.firstname)
-                setNameLastname(res.data.lastname)
-                setPhone(res.data.phone)
-                if (res.data?.user_img) {
-                    setImg_url(res.data.user_img)
-                }
-                setDataUpdate(false)
-
-            }).catch((error) => {
-                console.log(76, error);
-
-                showErrorAlert(error?.response?.data?.message)
-            })
-        }
-
-    }, [user_id, token, dataUpdate]);
-
-
-    const onRefresh = useCallback(() => {
-        setRefreshing(true); // Yangilanishni boshlash
-        setTimeout(() => {
-            setRefreshing(false); // Yangilanishni tugatish
-            setDataUpdate(true);
-        }, 2000); // 2 soniyadan keyin tugatadi
-    }, []);
-
-
-    const ImagePickerModal = () => (
-        <Modal
-            visible={imageChangeModal}
-            transparent={true}
-            animationType="slide"
-            onRequestClose={() => setImageChangeModal(false)}
-        >
-            <TouchableOpacity onPress={() => setImageChangeModal(false)} style={styles.modalContainer}>
-                <View style={styles.modalContent}>
-                    {/* <TouchableOpacity style={styles.modalButton} onPress={handleTakePhoto}>
-                        <Icon name="camera" size={24} color="#5336E2" />
-                        <Text style={styles.modalButtonText}>Kameradan rasmga olish</Text>
-                    </TouchableOpacity> */}
-
-                    <TouchableOpacity style={styles.modalButton} onPress={handleChoosePhoto}>
-                        <Icon name="image" size={24} color="#5336E2" />
-                        <Text style={styles.modalButtonText}>Galereyadan tanlash</Text>
-                    </TouchableOpacity>
-
-                    {profileImage && (
-                        <TouchableOpacity style={[styles.modalButton, styles.deleteButton]} onPress={handleDeletePhoto}>
-                            <Icon name="trash" size={24} color="#DB340B" />
-                            <Text style={[styles.modalButtonText, styles.deleteButtonText]}>Rasmni o'chirish</Text>
-                        </TouchableOpacity>
-                    )}
-
-                    <TouchableOpacity style={styles.cancelButton} onPress={() => setImageChangeModal(false)}>
-                        <Text style={styles.cancelButtonText}>Bekor qilish</Text>
-                    </TouchableOpacity>
-                </View>
-            </TouchableOpacity>
-        </Modal>
-
-    );
-
-
-
-    const handleDeletePhoto = () => {
-        Alert.alert(
-            "Rasmni o'chirish",
-            "Haqiqatan ham profl rasmingizni o'chirmoqchimisiz?",
-            [
-                {
-                    text: "Bekor qilish",
-                    style: "cancel"
-                },
-                {
-                    text: "O'chirish",
-                    onPress: async () => {
-                        try {
-                            await axios.delete(`${API_URL}/api/auth/delete-profile-image`, {
-                                headers: { Authorization: `Bearer ${token}` }
-                            });
-                            setProfileImage(null);
-                            setImageChangeModal(false);
-                        } catch (error) {
-                            console.error('Rasm o\'chirishda xatolik:', error);
-                            Alert.alert('Xatolik', 'Rasmni o\'chirishda xatolik yuz berdi');
-                        }
-                    },
-                    style: 'destructive'
-                }
-            ]
-        );
-    };
+    const onRefresh = () => { setRefreshing(true); fetchProfile(); };
 
     const handleChoosePhoto = () => {
-        const options: ImageLibraryOptions = {
-            mediaType: 'photo',
-            quality: 1,
-            selectionLimit: 1,
-        };
-
+        const options: ImageLibraryOptions = { mediaType: 'photo', quality: 0.7, selectionLimit: 1 };
         launchImageLibrary(options, async (response: ImageUploadResponse) => {
-            if (response.didCancel) {
-                console.log('Foydalanuvchi rasmni tanlamadi');
-            } else if (response.errorCode) {
-                console.log('ImagePicker Error:', response.errorMessage);
-            } else if (response.assets && response.assets[0].uri) {
-                await uploadImageToAPI(response.assets[0].uri, user_id, token,).then((res) => {
-                    setDataUpdate(true);
-                })
+            if (response.assets?.[0]?.uri) {
+                try {
+                    await uploadImageToAPI(response.assets[0].uri, userId, token);
+                    fetchProfile();
+                } catch {
+                    Alert.alert('Xatolik', "Rasmni yuklab bo'lmadi");
+                }
             }
         });
         setImageChangeModal(false);
     };
 
-    const handleTakePhoto = () => {
-        const options: CameraOptions = {
-            mediaType: 'photo',
-            quality: 1,
-            saveToPhotos: true,
-        };
-
-        launchCamera(options, async (response: ImageUploadResponse) => {
-            if (response.didCancel) {
-                console.log('Foydalanuvchi rasmga olishni bekor qildi');
-            } else if (response.errorCode) {
-                console.log('Camera Error:', response.errorMessage);
-            } else if (response.assets && response.assets[0].uri) {
-                await uploadImageToAPI(response.assets[0].uri, user_id, token);
-            }
-        });
-        setImageChangeModal(false);
+    const logoutFun = () => {
+        Alert.alert('Chiqish', 'Chiqishni xohlaysizmi?', [
+            { text: 'Bekor', style: 'cancel' },
+            { text: 'Chiqish', style: 'destructive', onPress: () => handleLogout() },
+        ]);
     };
-    const handleLanguageChange = (languageCode: string) => {
-        setCurrentLanguage(languageCode);
-    }
-    const handleChangePhoneNumber = () => {
-        setModalVisible(false);
-        navigation.navigate('main_phone_update')
-    };
-    const handleChangePersonalInfo = () => {
-        setModalVisible(false);
-        navigation.navigate('profile_update')
-    };
-    const logoutFun = async () => {
-        await handleLogout()
-    }
 
     const deleteAccountFun = () => {
-        Alert.alert(
-            "Akkountni o'chirish",
-            "Akkountingiz va barcha ma'lumotlaringiz butunlay o'chiriladi. Davom etasizmi?",
-            [
-                { text: 'Bekor qilish', style: 'cancel' },
-                {
-                    text: "O'chirish",
-                    style: 'destructive',
-                    onPress: async () => {
-                        try {
-                            await axios.delete(API_URL + '/api/auth/delete-account', {
-                                headers: { Authorization: `Bearer ${token}` },
-                            });
-                            await handleLogout();
-                        } catch (err: any) {
-                            const msg = err?.response?.data?.message || "Akkauntni o'chirishda xatolik";
-                            showErrorAlert(msg);
-                        }
-                    },
+        Alert.alert("Akkountni o'chirish", "Akkountingiz va barcha ma'lumotlaringiz butunlay o'chiriladi. Davom etasizmi?", [
+            { text: 'Bekor', style: 'cancel' },
+            {
+                text: "O'chirish", style: 'destructive',
+                onPress: async () => {
+                    try {
+                        await axios.delete(`${API_URL}/api/auth/delete-account`, { headers: { Authorization: `Bearer ${token}` } });
+                        await handleLogout();
+                    } catch (err: any) {
+                        Alert.alert('Xatolik', err?.response?.data?.message || "O'chirib bo'lmadi");
+                    }
                 },
-            ]
-        );
-    }
+            },
+        ]);
+    };
 
     return (
-        <View style={styles.container_all}>
-            <View style={styles.header_con}>
-                <View style={{
-                    width: '6%'
-                }}>
-                    <Icon
-                        onPress={() => navigation.navigate('home')}
-                        name="angle-left" size={30} color="#7257FF" />
-                </View>
-                <Text style={styles.title}>
-                    Shaxsiy ma'lumotlar
-                </Text>
-            </View>
+        <View style={{ flex: 1, backgroundColor: t.palette.bg }}>
+            <ScreenHeader title="Profil" onBack={() => navigation.navigate('home')} />
 
             <ScrollView
+                contentContainerStyle={{ padding: t.spacing.md, paddingBottom: 100 }}
                 refreshControl={
-                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh}
-                        colors={['#5336E2', '#5336E2', '#5336E2']}
-
-                    />
+                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[t.palette.primary]} tintColor={t.palette.primary} />
                 }
             >
-
-                <View style={styles.container}>
-                    <View style={styles.profileContainer}>
-                        <TouchableOpacity onPress={() => setImageChangeModal(true)}>
-                            <Image
-                                source={img_url ? { uri: img_url } : require('../../assets/img/owner/user.png')}
-                                style={styles.profileImage}
-                            />
-                            <View style={styles.editImageButton}>
-                                <Icon name="camera" size={16} color="#fff" />
-                            </View>
-                        </TouchableOpacity>
-                        <View>
-                            <Text style={styles.profileName}>{name} {nameLastname}</Text>
-                            <Text style={styles.profilePhone}>{phone}</Text>
-                            <Text style={styles.profilePhone}>ID: {unique_id}</Text>
-
+                <Card style={{ marginBottom: t.spacing.md, alignItems: 'center', paddingVertical: t.spacing.lg }}>
+                    <Pressable onPress={() => setImageChangeModal(true)}>
+                        <View style={{
+                            width: 96, height: 96, borderRadius: 48,
+                            overflow: 'hidden',
+                            backgroundColor: t.palette.primarySubtle,
+                            alignItems: 'center', justifyContent: 'center',
+                            borderWidth: 3,
+                            borderColor: t.palette.primary,
+                        }}>
+                            {imgUrl ? (
+                                <Image source={{ uri: imgUrl }} style={{ width: '100%', height: '100%' }} />
+                            ) : (
+                                <Feather name="user" size={48} color={t.palette.primary} />
+                            )}
                         </View>
+                        <View style={{
+                            position: 'absolute', right: 0, bottom: 0,
+                            width: 28, height: 28, borderRadius: 14,
+                            backgroundColor: t.palette.primary,
+                            alignItems: 'center', justifyContent: 'center',
+                            borderWidth: 2, borderColor: '#fff',
+                        }}>
+                            <Feather name="camera" size={14} color="#fff" />
+                        </View>
+                    </Pressable>
+                    <Text style={{
+                        color: t.palette.ink,
+                        fontSize: t.typography.h4,
+                        fontWeight: '700',
+                        marginTop: t.spacing.sm,
+                    }}>{name} {nameLastname}</Text>
+                    <Text style={{ color: t.palette.inkMuted, fontSize: t.typography.body, marginTop: 2 }}>{phone}</Text>
+                    <Text style={{ color: t.palette.inkSubtle, fontSize: t.typography.bodySm, marginTop: 2 }}>ID: {uniqueId}</Text>
+
+                    <View style={{ marginTop: t.spacing.md, alignSelf: 'stretch' }}>
+                        <Button title="Tahrirlash" variant="secondary" size="md" onPress={() => setModalVisible(true)} leftIcon={<Feather name="edit-2" size={16} color={t.palette.primary} />} />
                     </View>
-                    <TouchableOpacity
-                        onPress={() => setModalVisible(true)}
+                </Card>
 
-                        style={styles.editButton}>
-                        <Text style={styles.editButtonText}>Ma'lumotlarni tahrirlash</Text>
-                    </TouchableOpacity>
-                </View>
-                <View style={[styles.container, { marginTop: 10 }]}>
-                    <Text style={styles.setting_title}>Sozlamalar</Text>
-                    <LanguageSelector
-                        selectedLanguage={currentLanguage}
-                        onSelectLanguage={handleLanguageChange}
-                    />
-                    <View style={styles.setting}>
-                        <View style={styles.setting_left}>
-                            <Icon name="moon-o" size={24} color="#131214" />
-                            <Text style={styles.setting_text}>Tungi rejim</Text>
-                        </View>
-                        <CustomSwitch
-                            value={nightMode}
-                            onValueChange={setNightMode}
-                        />
+                <SectionTitle text="Sozlamalar" />
+                <Card style={{ marginBottom: t.spacing.md }}>
+                    <SettingRow icon="globe" label="Til">
+                        <LanguageSelector selectedLanguage={currentLanguage} onSelectLanguage={setCurrentLanguage} />
+                    </SettingRow>
+                    <SettingRow icon="file-text" label="Foydalanish shartlari" last onPress={() => navigation.navigate('terms_condition')} />
+                </Card>
 
-                    </View>
-
-                    <View style={styles.setting}>
-                        <View style={styles.setting_left}>
-                            <Ionicons name="copy-outline" size={20} color="#131214" />
-                            <Text style={styles.setting_text}>Orqa fonda ishlash</Text>
-                        </View>
-                        <CustomSwitch
-                            value={bacFonFun}
-                            onValueChange={setBacFonFun}
-                        />
-                    </View>
-
-                </View>
-                <View style={[styles.container, { marginTop: 10 }]}>
-                    <TouchableOpacity onPress={logoutFun} style={styles.exit_btn}>
-                        <View style={styles.exit_btn_left}>
-                            <Ionicons
-                                // onPress={() => navigation.navigate('home')}
-                                name="exit-outline" size={24} color="#DB340B" />
-                            <Text style={styles.exit_btn_text}>Chiqish</Text>
-                        </View>
-
-                        <Icon
-                            onPress={() => navigation.navigate('home')}
-                            name="angle-right" size={24} color="#DB340B" />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity onPress={deleteAccountFun} style={styles.exit_btn}>
-                        <View style={styles.exit_btn_left}>
-                            <Ionicons
-                                name="exit-outline" size={24} color="#DB340B" />
-                            <Text style={styles.exit_btn_text}>Akkountni o'chirish</Text>
-                        </View>
-                        <Icon
-                            // onPress={() => navigation.navigate('home')}
-                            name="angle-right" size={24} color="#DB340B" />
-                    </TouchableOpacity>
-                </View>
+                <Card>
+                    <SettingRow icon="log-out" label="Chiqish" color={t.palette.danger} onPress={logoutFun} />
+                    <SettingRow icon="trash-2" label="Akkountni o'chirish" color={t.palette.danger} onPress={deleteAccountFun} last />
+                </Card>
             </ScrollView>
 
             <EditProfileModal
                 visible={modalVisible}
                 onClose={() => setModalVisible(false)}
-                onChangePhoneNumber={handleChangePhoneNumber}
-                onChangePersonalInfo={handleChangePersonalInfo}
+                onChangePhoneNumber={() => { setModalVisible(false); navigation.navigate('main_phone_update'); }}
+                onChangePersonalInfo={() => { setModalVisible(false); navigation.navigate('profile_update'); }}
             />
-            <ImagePickerModal />
 
+            <Modal visible={imageChangeModal} transparent animationType="slide" onRequestClose={() => setImageChangeModal(false)}>
+                <Pressable
+                    style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
+                    onPress={() => setImageChangeModal(false)}
+                >
+                    <View style={{
+                        backgroundColor: t.palette.surface,
+                        padding: t.spacing.md,
+                        paddingBottom: t.spacing.xl,
+                        borderTopLeftRadius: t.radius.lg,
+                        borderTopRightRadius: t.radius.lg,
+                    }}>
+                        <Button title="Galereyadan tanlash" size="lg" leftIcon={<Feather name="image" size={20} color="#fff" />} onPress={handleChoosePhoto} />
+                        <View style={{ height: t.spacing.sm }} />
+                        <Button title="Bekor" variant="secondary" size="lg" onPress={() => setImageChangeModal(false)} />
+                    </View>
+                </Pressable>
+            </Modal>
         </View>
     );
 };
 
-const styles = StyleSheet.create({
+function SectionTitle({ text }: { text: string }) {
+    const t = useTheme();
+    return (
+        <Text style={{
+            color: t.palette.inkMuted,
+            fontSize: t.typography.bodySm,
+            fontWeight: '700',
+            textTransform: 'uppercase',
+            letterSpacing: 0.6,
+            marginBottom: t.spacing.xs,
+            marginHorizontal: 4,
+        }}>{text}</Text>
+    );
+}
 
-    profileImage: {
-        width: 60,
-        height: 60,
-        borderRadius: 50,
-        marginBottom: 10,
-    },
-    editImageButton: {
-        position: 'absolute',
-        right: 0,
-        bottom: 8,
-        backgroundColor: '#5336E2',
-        borderRadius: 15,
-        width: 24,
-        height: 24,
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 2,
-        borderColor: '#fff',
-    },
-    modalContainer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        justifyContent: 'flex-end',
-        height: '100%',
-        zIndex: 9999
-    },
-    modalContent: {
-        backgroundColor: '#fff',
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        padding: 20,
-    },
-    modalButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        padding: 15,
-        borderBottomWidth: 1,
-        borderBottomColor: '#e6e8ea',
-        gap: 10,
-    },
-    modalButtonText: {
-        fontSize: 16,
-        color: '#131214',
-        marginLeft: 10,
-    },
-    deleteButton: {
-        borderBottomWidth: 0,
-    },
-    deleteButtonText: {
-        color: '#DB340B',
-    },
-    cancelButton: {
-        marginTop: 10,
-        padding: 15,
-        alignItems: 'center',
-        backgroundColor: '#f0f0f0',
-        borderRadius: 10,
-    },
-    cancelButtonText: {
-        fontSize: 16,
-        color: '#131214',
-        fontWeight: '600',
-    },
-
-    container_all: {
-        flex: 1,
-        backgroundColor: '#e6e8ea',
-    },
-    container: {
-        width: '100%',
-        backgroundColor: '#fff',
-        paddingHorizontal: 15,
-        paddingVertical: 10,
-        height: 'auto'
-
-    },
-    header_con: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#fff',
-        width: "100%",
-        paddingLeft: 15
-    },
-    title: {
-        color: '#131214',
-        textAlign: 'center',
-        fontSize: 20,
-        lineHeight: 100,
-        width: '90%',
-        fontWeight: '600',
-    },
-    profileContainer: {
-        alignItems: 'center',
-        marginBottom: 20,
-        display: 'flex',
-        flexDirection: 'row',
-        backgroundColor: '#fff',
-        gap: 20
-
-    },
-    // profileImage: {
-    //     width: 60,
-    //     height: 60,
-    //     borderRadius: 50,
-    //     marginBottom: 10,
-    // },
-    profileName: {
-        fontSize: 26,
-        fontWeight: 'bold',
-        color: 'black',
-        marginBottom: 3
-    },
-    profilePhone: {
-        fontSize: 16,
-        color: '#131214',
-    },
-    editButton: {
-        alignItems: 'center',
-        backgroundColor: '#F0EDFF',
-        padding: 10,
-        borderRadius: 20,
-        marginVertical: 10,
-    },
-    editButtonText: {
-        color: '#5336E2',
-        fontSize: 16,
-        fontWeight: '600'
-    },
-    exit_btn: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 10,
-        justifyContent: 'space-between',
-        paddingVertical: 10,
-    },
-    exit_btn_text: {
-        color: '#DB340B',
-        fontSize: 16,
-        fontWeight: '600'
-    },
-    exit_btn_left: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 20
-    },
-    setting_title: {
-        color: '#131214',
-        fontSize: 19,
-        fontWeight: '600',
-        marginBottom: 15
-    },
-    setting: {
-        display: 'flex',
-        alignItems: 'center',
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        paddingVertical: 10,
-        marginBottom: 15
-
-    },
-    setting_left: {
-        display: 'flex',
-        alignItems: 'center',
-        flexDirection: 'row',
-        gap: 10,
-
-    },
-    setting_text: {
-        color: '#131214',
-        fontSize: 16,
-
-    },
-
-});
+function SettingRow({
+    icon, label, color, onPress, last, children,
+}: { icon: string; label: string; color?: string; onPress?: () => void; last?: boolean; children?: React.ReactNode }) {
+    const t = useTheme();
+    const c = color ?? t.palette.ink;
+    const Wrapper: any = onPress ? Pressable : View;
+    return (
+        <Wrapper
+            onPress={onPress}
+            android_ripple={onPress ? { color: t.palette.primarySubtle } : undefined}
+            style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: t.spacing.sm,
+                borderBottomWidth: last ? 0 : 1,
+                borderBottomColor: t.palette.border,
+                minHeight: t.sizing.tapDefault,
+            }}
+        >
+            <Feather name={icon as any} size={t.sizing.iconMd} color={c} />
+            <Text style={{
+                flex: 1,
+                marginLeft: t.spacing.sm,
+                color: c,
+                fontSize: t.typography.body,
+                fontWeight: '600',
+            }}>{label}</Text>
+            {children}
+            {onPress && !children ? <Feather name="chevron-right" size={20} color={t.palette.inkSubtle} /> : null}
+        </Wrapper>
+    );
+}
 
 export default OwnerProfile;

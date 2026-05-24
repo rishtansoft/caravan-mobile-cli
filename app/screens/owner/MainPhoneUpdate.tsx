@@ -1,285 +1,103 @@
-import React, { useEffect, useState, useRef } from 'react';
-import {
-    View,
-    StyleSheet, TextInput,
-    FlatList, TouchableOpacity,
-    Text, Animated,
-    KeyboardAvoidingView,
-    ScrollView,
-    Platform,
-    TouchableWithoutFeedback,
-    Keyboard,
-    Alert
-} from 'react-native';
-import Icon from 'react-native-vector-icons/FontAwesome';
-import { MainPhoneUpdateProps } from './RouterType';
+import React, { useEffect, useState } from 'react';
+import { View, Text, ScrollView, KeyboardAvoidingView, Platform, Alert } from 'react-native';
+import Feather from 'react-native-vector-icons/Feather';
 import axios from 'axios';
 import { API_URL } from '@env';
-import { StoreData, GetData, } from '../AsyncStorage/AsyncStorage';
+import { MainPhoneUpdateProps } from './RouterType';
+import { StoreData, GetData } from '../AsyncStorage/AsyncStorage';
+import { useTheme } from '../../theme/ThemeContext';
+import { Button, PhoneField, ScreenHeader } from '../../components';
 
-const showErrorAlert = (message: string) => {
-    Alert.alert('Xatolik', message, [{ text: 'OK', onPress: () => console.log('OK bosildi') }]);
-};
-
-
+const PHONE_REGEX = /^998\d{9}$/;
 
 const MainPhoneUpdate: React.FC<MainPhoneUpdateProps> = ({ navigation }) => {
-    const [phone, setPhone] = useState<string>('');
-    const [phoneError, setPhoneError] = useState<string>('');
-    const [phoneIsFocused, setPhoneIsFocused] = useState<boolean>(false);
-    const animatedValue = useRef(new Animated.Value(0)).current;
-    const [user_id, setUser_id] = useState<string>('');
-    const [token, setToken] = useState<string>('');
-    const [unique_id, setUnique_id] = useState<string>('');
-    const [keyboardVisible, setKeyboardVisible] = useState(false);
+    const t = useTheme();
+    const [phone, setPhone] = useState('');
+    const [err, setErr] = useState<string | null>(null);
+    const [userId, setUserId] = useState('');
+    const [token, setToken] = useState('');
+    const [uniqueId, setUniqueId] = useState('');
+    const [loading, setLoading] = useState(false);
 
     useEffect(() => {
-        const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', () => {
-            setKeyboardVisible(true); // Klaviatura ochilganda true ga o'zgartirish
-        });
-        const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
-            setKeyboardVisible(false); // Klaviatura yopilganda false ga o'zgartirish
-        });
-
-        return () => {
-            // Listenerlarni tozalash
-            keyboardDidShowListener.remove();
-            keyboardDidHideListener.remove();
-        };
+        GetData('user_id').then((r) => r && setUserId(r));
+        GetData('unique_id').then((r) => r && setUniqueId(r));
+        GetData('token').then((r) => r && setToken(r));
     }, []);
 
-    useEffect(() => {
-        GetData('user_id').then((res) => {
-            if (res) {
-                // console.log(44, JSON.parse(res).user_id);
-                setUser_id(res)
+    const submit = async () => {
+        if (!phone) { setErr("Telefon raqamni kiriting"); return; }
+        if (!PHONE_REGEX.test(phone)) { setErr("Format noto'g'ri (998901234567)"); return; }
+        setErr(null);
 
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-        GetData('unique_id').then((res) => {
-            if (res) {
-                // console.log(44, JSON.parse(res).user_id);
-                setUnique_id(res)
-
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-        GetData('token').then((res) => {
-            if (res) {
-                setToken(res)
-            }
-        }).catch((error) => {
-            console.error('Xatolik yuz berdi:', error);
-        });
-    }, []);
-
-    const phoneInputFun = (values: string) => {
-        setPhone(values);
-        setPhoneError('');
-    };
-
-    const backgroundColor = animatedValue.interpolate({
-        inputRange: [0, 1],
-        outputRange: ['#7257FF', '#462eba'], // 0 = 'blue', 1 = 'darkblue'
-    });
-
-    const phoneValidateFun = (value: string) => {
-        const phoneRegex = /^998\d{9}$/; // +998xxxxxxxxx phone format
-        if (value && phoneRegex.test(value)) {
-            return true;
-        } else {
-            return false;
-        }
-    };
-
-    const handlePressIn = () => {
-        // setIsPressed(true);
-        Animated.timing(animatedValue, {
-            toValue: 1, // Final holat (bosilganda)
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false, // ranglar uchun `useNativeDriver` false bo'lishi kerak
-        }).start();
-    };
-
-    const handlePressOut = () => {
-        // setIsPressed(false);
-        Animated.timing(animatedValue, {
-            toValue: 0, // Bosilmaganda dastlabki holatga qaytadi
-            duration: 100, // O'zgarish vaqti (ms)
-            useNativeDriver: false,
-        }).start();
-    };
-
-    useEffect(() => {
-
-    }, []);
-
-
-    const updatePhoneFun = async () => {
-        if (phone && phoneValidateFun(phone) && token && unique_id && user_id) {
-            const postData = {
-                "user_id": user_id,
-                "unique_id": unique_id,
-                "new_phone": '+' + phone
-            }
-            await StoreData('update_phone', phone)
-            await axios.post(API_URL + '/api/auth/request-update-phone', postData, {
-                headers: {
-                    Authorization: `Bearar ${token}`
-                }
-            }).then((res) => {
-                console.log(129, res.data);
-
-                navigation.navigate('main_phone_update_sms_code');
-
-            }).catch((error) => {
-                console.log(error?.response?.data?.message);
-                if (error?.response?.data?.message == "This phone number is already registered and active.") {
-                    showErrorAlert("Bu telefon raqami allaqachon ro'yxatdan o'tgan va faol.")
-                } else {
-                    showErrorAlert(error?.response?.data?.message);
-                }
-
-            });
-        } else {
-            if (!phone) {
-                setPhoneError('Telefon raqam kiritish shart!');
-            } else if (!phoneValidateFun(phone)) {
-                setPhoneError('Telefon raqam nato\'g\'ri kiritildi!');
+        setLoading(true);
+        try {
+            await StoreData('update_phone', phone);
+            await axios.post(
+                `${API_URL}/api/auth/request-update-phone`,
+                { user_id: userId, unique_id: uniqueId, new_phone: '+' + phone },
+                { headers: { Authorization: `Bearer ${token}` } },
+            );
+            navigation.navigate('main_phone_update_sms_code');
+        } catch (error: any) {
+            const msg = error?.response?.data?.message;
+            if (msg === 'This phone number is already registered and active.') {
+                Alert.alert('Xatolik', "Bu raqam allaqachon ro'yxatdan o'tgan");
             } else {
-                setPhoneError('');
+                Alert.alert('Xatolik', msg || "Telefonni almashtirib bo'lmadi");
             }
+        } finally {
+            setLoading(false);
         }
-    }
-
-
+    };
 
     return (
-        <View style={styles.container}>
-            <View style={styles.header_con}>
-                <View style={{
-                    width: '6%'
-                }}>
-                    <Icon onPress={() => navigation.navigate('profile')} name="angle-left" size={30} color="#7257FF" />
-                </View>
-                <Text style={styles.text}>
-                    Assosiy telefon raqamni almashtrish
-                </Text>
-            </View>
+        <View style={{ flex: 1, backgroundColor: t.palette.surface }}>
+            <ScreenHeader title="Telefon raqamni almashtirish" onBack={() => navigation.navigate('profile')} />
 
-            <View style={styles.container_main}>
-                <View>
-                    <Text style={{ marginBottom: 5, color: '#131214', fontSize: 18, fontWeight: 600 }}>Telefon raqam</Text>
-                    <TextInput
-                        style={!phoneIsFocused ? styles.input : styles.inputFocus}
-                        keyboardType={'numeric'}
-                        placeholderTextColor="#898D8F"
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView
+                    contentContainerStyle={{ padding: t.spacing.md, paddingBottom: t.spacing.xxl }}
+                    keyboardShouldPersistTaps="handled"
+                >
+                    <Text style={{
+                        color: t.palette.inkMuted,
+                        fontSize: t.typography.body,
+                        marginVertical: t.spacing.md,
+                        lineHeight: t.typography.body * t.typography.lineHeight,
+                    }}>
+                        Yangi telefon raqamingizni kiriting. Bu raqamga SMS kod yuboriladi.
+                    </Text>
+
+                    <PhoneField
+                        label="Yangi telefon raqam"
+                        required
                         value={phone}
-                        onChangeText={phoneInputFun}
-                        placeholder="+998 __  ___  __  __"
-                        onFocus={() => setPhoneIsFocused(true)}
-                        onBlur={() => setPhoneIsFocused(false)}
+                        onChangeText={(v) => { setPhone(v.replace(/\D/g, '')); setErr(null); }}
+                        error={err}
+                        placeholder="998901234567"
+                        hint="998 bilan boshlanadi, jami 12 raqam"
                     />
-                    {phoneError ? <Text style={styles.errorText}>{phoneError}</Text> : <Text style={{ color: '#6E7375', marginTop: 6, lineHeight: 14 }}>Ushbu raqamga SMS kod yuboriladi</Text>}
-                </View>
+                </ScrollView>
 
-                {!keyboardVisible && <View style={{
-                    position: 'static',
-                    bottom: 0,
-                    left: 0,
-                    right: 0
+                <View style={{
+                    padding: t.spacing.md,
+                    paddingBottom: t.spacing.lg,
+                    borderTopWidth: 1,
+                    borderTopColor: t.palette.border,
+                    backgroundColor: t.palette.surface,
                 }}>
-                    <TouchableOpacity
-                        // style={isPressed ? styles.inbutton : styles.button}
-                        onPressIn={() => handlePressIn()}
-                        onPressOut={() => handlePressOut()}
-                        activeOpacity={1}
-                        onPress={updatePhoneFun}
-                    >
-                        <Animated.View style={[styles.button, { backgroundColor }]}>
-                            <Text
-
-                                style={styles.button_text}>
-                                Davom etish
-                            </Text>
-                        </Animated.View>
-                    </TouchableOpacity>
-                </View>}
-            </View>
-
+                    <Button
+                        title="Davom etish"
+                        size="lg"
+                        loading={loading}
+                        onPress={submit}
+                        rightIcon={<Feather name="arrow-right" size={20} color="#fff" />}
+                    />
+                </View>
+            </KeyboardAvoidingView>
         </View>
     );
 };
 
 export default MainPhoneUpdate;
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        flexDirection: 'column',
-        backgroundColor: '#FFFFFF',
-        padding: 10,
-        position: 'relative',
-    },
-    container_main: {
-        flex: 1,
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        marginBottom: 50
-    },
-    header_con: {
-        display: 'flex',
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    text: {
-        color: '#131214',
-        textAlign: 'center',
-        fontSize: 20,
-        lineHeight: 100,
-        width: '90%',
-        fontWeight: '600',
-    },
-    input: {
-        borderColor: '#E6E9EB',
-        width: '100%',
-        borderWidth: 1,
-        color: '#131214',
-        borderRadius: 8,
-        paddingLeft: 15,
-    },
-    inputFocus: {
-        borderColor: '#7257FF',
-        width: '100%',
-        borderWidth: 2,
-        color: '#131214',
-        borderRadius: 8,
-        paddingLeft: 15,
-        shadowColor: '#7257FF',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.5,
-        shadowRadius: 1,
-        elevation: 1,
-    },
-    errorText: {
-        color: 'red',
-        marginTop: 6,
-        lineHeight: 14,
-    },
-    button: {
-        backgroundColor: '#7257FF',
-        padding: 9,
-        margin: 10,
-        borderRadius: 20,
-        cursor: 'pointer',
-    },
-    button_text: {
-        color: '#fff',
-        textAlign: 'center',
-        fontSize: 20,
-        width: '100%',
-    },
-});
