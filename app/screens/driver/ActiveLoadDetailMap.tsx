@@ -229,7 +229,7 @@ const ActiveOrderMap: React.FC<ActiveLoadsDetailMapProps> = ({ route, navigation
             // Uchta nuqta koordinatalari uchun qatorni tuzish
             const coordinatesString = `${currentLocations[0].longitude},${currentLocations[0].latitude};${currentLocations[1].longitude},${currentLocations[1].latitude}`;
 
-            const routeUrl = `https://api.mapbox.com/directions/v5/mapbox/driving/${coordinatesString}?geometries=geojson&access_token=${MAPBOX_ACCESS_TOKEN}`;
+            const routeUrl = `https://api.mapbox.com/directions/v5/mapbox/driving/${coordinatesString}?geometries=geojson&access_token=${MAPBOXGL_TOKEN}`;
 
             const response = await fetch(routeUrl);
             const data = await response.json();

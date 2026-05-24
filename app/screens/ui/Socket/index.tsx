@@ -1,7 +1,6 @@
 import { AppState, AppStateStatus, Platform } from 'react-native';
 import io, { Socket } from 'socket.io-client';
 import notifee, { AndroidImportance } from '@notifee/react-native';
-import BackgroundService from 'react-native-background-actions';
 import NetInfo from '@react-native-community/netinfo';
 import { GetData } from '../../AsyncStorage/AsyncStorage';
 import { API_URL } from '@env';
@@ -20,13 +19,15 @@ interface SocketConfig {
 class SocketService {
     private static instance: SocketService;
     private socket: Socket | null = null;
-    private isRunning: boolean = false;
     private userId: string | null = null;
     private uniqueId: string | null = null;
+    private role: string | null = null;
     private reconnectTimer: NodeJS.Timeout | null = null;
     private listeners: Set<(data: any) => void> = new Set();
     private locationIntervalRef: NodeJS.Timeout | null = null;
     private isLocationUpdateEnabled = true;
+    // External event subscribers keyed by event name
+    private eventHandlers: Map<string, Set<(payload: any) => void>> = new Map();
 
     private constructor() {
         AppState.addEventListener('change', this.handleAppStateChange);
@@ -43,9 +44,9 @@ class SocketService {
     private handleAppStateChange = (nextAppState: AppStateStatus) => {
         if (nextAppState === 'active') {
             this.reconnectSocket();
-        } else if (nextAppState === 'background') {
-            this.startBackgroundService();
         }
+        // Background: LocationTrackingService o'z foreground service'ini ushlab turadi (trip vaqtida).
+        // Socket reconnect'ni shu service ichidagi loop bajaradi.
     };
 
     private handleConnectivityChange = (state: any) => {
@@ -63,48 +64,15 @@ class SocketService {
         }
     };
 
-    private backgroundOptions = {
-        taskName: 'SocketService',
-        taskTitle: 'Socket Connection',
-        taskDesc: 'Maintaining socket connection in the background',
-        taskIcon: {
-            name: 'ic_launcher',
-            type: 'mipmap',
-        },
-        color: '#ffffff',
-        parameters: {
-            delay: 5000,
-        },
-    };
-
-    private backgroundTask = async (parameters: any) => {
-        while (BackgroundService.isRunning()) {
-            if (!this.socket?.connected) {
-                await this.reconnectSocket();
-            }
-            await new Promise(resolve => setTimeout(resolve, parameters.delay));
-        }
-    };
-
-    private async startBackgroundService() {
-        if (!this.isRunning) {
-            try {
-                await BackgroundService.start(this.backgroundTask, this.backgroundOptions);
-                this.isRunning = true;
-                console.log('Socket background service started');
-            } catch (error) {
-                console.log('Error starting background service:', error);
-            }
-        }
-    }
-
     public async initialize() {
         try {
             const userId = await GetData('user_id');
             const uniqueId = await GetData('unique_id');
-            if (userId && uniqueId) {
+            const role = await GetData('role');
+            if (userId && uniqueId && role) {
                 this.userId = userId;
                 this.uniqueId = uniqueId;
+                this.role = role;
                 this.connectSocket();
             }
         } catch (error) {
@@ -123,12 +91,12 @@ class SocketService {
     }
 
     private connectSocket() {
-        if (!this.userId || !this.uniqueId || this.socket?.connected) return;
+        if (!this.userId || !this.uniqueId || !this.role || this.socket?.connected) return;
 
         const socketConfig: SocketConfig = {
             user_id: this.userId,
             unique_id: this.uniqueId,
-            role: 'driver',
+            role: this.role,
         };
 
         try {
@@ -174,6 +142,31 @@ class SocketService {
             console.log('New load received:', message);
             await this.showNotification();
         });
+
+        // Re-attach any external subscribers (driverLocationUpdated, etc.)
+        this.eventHandlers.forEach((handlers, event) => {
+            handlers.forEach((h) => this.socket?.on(event, h));
+        });
+    }
+
+    /**
+     * Subscribe to a backend event. Returns an unsubscribe function.
+     * Handler is auto-re-attached after reconnect.
+     */
+    public on(event: string, handler: (payload: any) => void): () => void {
+        let set = this.eventHandlers.get(event);
+        if (!set) {
+            set = new Set();
+            this.eventHandlers.set(event, set);
+        }
+        set.add(handler);
+        this.socket?.on(event, handler);
+        return () => this.off(event, handler);
+    }
+
+    public off(event: string, handler: (payload: any) => void) {
+        this.eventHandlers.get(event)?.delete(handler);
+        this.socket?.off(event, handler);
     }
 
     private scheduleReconnect() {
@@ -214,6 +207,10 @@ class SocketService {
         if (this.socket) {
             this.socket.disconnect();
         }
+    }
+
+    public isSocketConnected(): boolean {
+        return !!this.socket?.connected;
     }
 
     public async emitLocationUpdate(location: { latitude: number; longitude: number }, driverId: string) {
@@ -267,10 +264,6 @@ class SocketService {
         if (this.socket) {
             this.socket.disconnect();
             this.socket = null;
-        }
-        if (this.isRunning) {
-            BackgroundService.stop();
-            this.isRunning = false;
         }
         if (this.reconnectTimer) {
             clearTimeout(this.reconnectTimer);

@@ -23,6 +23,8 @@ import MainPhoneUpdate from '../../screens/owner/MainPhoneUpdate';
 import MainPhoneUpdateSmcCode from '../../screens/owner/MainPhoneUpdateSmcCode';
 import PastOrderDetailMap from '../../screens/owner/PastOrderDetailMap';
 import ActiveLoadCarLoaction from '../../screens/owner/ActiveLoadCarLoaction';
+import SocketService from '../../screens/ui/Socket/index';
+import NetInfo from '@react-native-community/netinfo';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 interface componentNameProps {
     page: string | undefined,
@@ -38,6 +40,18 @@ const OwnerNavigation: React.FC<componentNameProps> = ({ page }) => {
             setActiveTab(page)
         }
     }, [page]);
+
+    useEffect(() => {
+        const unsubscribe = NetInfo.addEventListener(state => {
+            const socketService = SocketService.getInstance();
+            if (state.isConnected) {
+                socketService.initialize();
+            } else {
+                socketService.disconnect();
+            }
+        });
+        return () => unsubscribe();
+    }, []);
 
     const navigation = useNavigation<NavigationProp<RootStackParamList>>(); // Specify navigation type
 

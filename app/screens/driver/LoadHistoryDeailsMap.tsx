@@ -659,9 +659,9 @@ const LoadHistoryDeailsMap: React.FC<HistoryDetailMapProps> = ({ navigation, rou
             },
             {
                 enableHighAccuracy: true,
-                distanceFilter: 5,
-                interval: 1000,
-                fastestInterval: 500
+                distanceFilter: 30,
+                interval: 10000,
+                fastestInterval: 5000
             }
         );
         await downloadOfflineRegion();
@@ -711,9 +711,9 @@ const LoadHistoryDeailsMap: React.FC<HistoryDetailMapProps> = ({ navigation, rou
             },
             {
                 enableHighAccuracy: true,
-                distanceFilter: 5,
-                interval: 1000,
-                fastestInterval: 500
+                distanceFilter: 30,
+                interval: 10000,
+                fastestInterval: 5000
             }
         );
         await downloadOfflineRegion();

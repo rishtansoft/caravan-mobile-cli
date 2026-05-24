@@ -7,7 +7,9 @@ import { MAPBOXGL_TOKEN } from '@env';
 import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import { ActiveLoadsDetailMapProps } from './RouterType';
 import Icon from 'react-native-vector-icons/FontAwesome';
+import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
 import Fontisto from 'react-native-vector-icons/Octicons'; //arrow-switch
+import SocketService from '../ui/Socket/index';
 
 MapboxGl.setAccessToken(MAPBOXGL_TOKEN);
 
@@ -117,6 +119,14 @@ interface PositionInterface {
     latitude: number,
     address?: string
 }
+
+interface DriverLocation {
+    latitude: number;
+    longitude: number;
+    status?: string;
+    timestamp?: string;
+}
+
 const ActiveOrderMap: React.FC<ActiveLoadsDetailMapProps> = ({ route, navigation }) => {
     const { itemId, data, status } = route.params;
 
@@ -125,6 +135,7 @@ const ActiveOrderMap: React.FC<ActiveLoadsDetailMapProps> = ({ route, navigation
     const [locationPermissionError, setLocationPermissionError] = useState<string | null>(null);
     const [estimatedTime, setEstimatedTime] = useState<string>('');
     const [isLoading, setIsLoading] = useState(true);
+    const [driverLocation, setDriverLocation] = useState<DriverLocation | null>(null);
 
     const [locations, setLocations] = useState<Location[]>([
         {
@@ -232,7 +243,7 @@ const ActiveOrderMap: React.FC<ActiveLoadsDetailMapProps> = ({ route, navigation
             // Uchta nuqta koordinatalari uchun qatorni tuzish
             const coordinatesString = `${currentLocations[0].longitude},${currentLocations[0].latitude};${currentLocations[1].longitude},${currentLocations[1].latitude}`;
 
-            const routeUrl = `https://api.mapbox.com/directions/v5/mapbox/driving/${coordinatesString}?geometries=geojson&access_token=${MAPBOX_ACCESS_TOKEN}`;
+            const routeUrl = `https://api.mapbox.com/directions/v5/mapbox/driving/${coordinatesString}?geometries=geojson&access_token=${MAPBOXGL_TOKEN}`;
 
             const response = await fetch(routeUrl);
             const data = await response.json();
@@ -252,6 +263,25 @@ const ActiveOrderMap: React.FC<ActiveLoadsDetailMapProps> = ({ route, navigation
     useEffect(() => {
         getCurrentLocation();
     }, []);
+
+    useEffect(() => {
+        const socketService = SocketService.getInstance();
+        socketService.initialize();
+
+        const unsubscribe = socketService.on('driverLocationUpdated', (payload) => {
+            if (!payload || payload.loadId !== itemId) return;
+            setDriverLocation({
+                latitude: Number(payload.latitude),
+                longitude: Number(payload.longitude),
+                status: payload.status,
+                timestamp: payload.timestamp,
+            });
+        });
+
+        return () => {
+            unsubscribe();
+        };
+    }, [itemId]);
 
     const createRouteFeature = (coordinates: Position[]): Feature<Geometry> => ({
         type: 'Feature',
@@ -337,7 +367,35 @@ const ActiveOrderMap: React.FC<ActiveLoadsDetailMapProps> = ({ route, navigation
                         />
                     </MapboxGl.ShapeSource>
                 )}
+
+                {driverLocation && (
+                    <MapboxGl.PointAnnotation
+                        id="driver-live"
+                        coordinate={[driverLocation.longitude, driverLocation.latitude]}
+                    >
+                        <View style={styles.driverMarker}>
+                            <FontAwesome5 name="truck" size={16} color="#fff" />
+                        </View>
+                        <MapboxGl.Callout title="Haydovchi">
+                            <View style={styles.callout}>
+                                <Text style={styles.calloutText}>Haydovchi shu yerda</Text>
+                                {driverLocation.timestamp && (
+                                    <Text style={[styles.calloutText, { fontSize: 11, color: '#666' }]}>
+                                        {new Date(driverLocation.timestamp).toLocaleTimeString()}
+                                    </Text>
+                                )}
+                            </View>
+                        </MapboxGl.Callout>
+                    </MapboxGl.PointAnnotation>
+                )}
             </MapboxGl.MapView>
+
+            {driverLocation && (
+                <View style={styles.liveBadge}>
+                    <View style={styles.liveDot} />
+                    <Text style={styles.liveText}>LIVE</Text>
+                </View>
+            )}
             <View style={{
                 position: 'absolute',
                 left: 0,
@@ -454,6 +512,50 @@ const styles = StyleSheet.create({
     markerText: {
         color: '#fff',
         fontWeight: 'bold',
+    },
+    driverMarker: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: '#7257FF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 3,
+        borderColor: '#fff',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.3,
+        shadowRadius: 4,
+        elevation: 5,
+    },
+    liveBadge: {
+        position: 'absolute',
+        top: 110,
+        right: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 14,
+        elevation: 3,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.2,
+        shadowRadius: 2,
+    },
+    liveDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#E53935',
+        marginRight: 6,
+    },
+    liveText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#E53935',
+        letterSpacing: 0.5,
     },
     routeLine: {
 

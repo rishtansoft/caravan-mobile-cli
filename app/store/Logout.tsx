@@ -2,11 +2,13 @@ import { RemoveData } from '../screens/AsyncStorage/AsyncStorage';
 import { logout } from './UserData';
 import store from '../store/store';
 import SocketService from '../screens/ui/Socket/index';
+import LocationTrackingService from '../screens/ui/LocationTracking/LocationTrackingService';
 export const handleLogout = async () => {
     const socketService = SocketService.getInstance();
 
     try {
 
+        await LocationTrackingService.getInstance().stopTracking().catch(() => {});
         socketService.disconnect()
         // Redux state'ni tozalas
         RemoveData('user_id')

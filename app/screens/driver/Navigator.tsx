@@ -137,9 +137,9 @@ const NavigatorMap: React.FC<any> = ({ navigation }) => {
             },
             {
                 enableHighAccuracy: true,
-                distanceFilter: 5,
-                interval: 1000,
-                fastestInterval: 500
+                distanceFilter: 30,
+                interval: 10000,
+                fastestInterval: 5000
             }
         );
     };

@@ -26,6 +26,10 @@ import SocketService from '../ui/Socket/index';
 import store, { RootState } from '../../store/store';
 import { Provider, useSelector } from 'react-redux';
 import { useBackgroundTimer } from '../ui/BackgroundTimerService/BackgroundTimerService';
+import LocationTrackingService from '../ui/LocationTracking/LocationTrackingService';
+import { ensureLocationPermissions } from '../ui/permissions/locationPermission';
+import { promptDisableBatteryOptimization } from '../ui/permissions/batteryOptimization';
+import { showOEMAutostartGuideOnce } from '../ui/permissions/oemAutostart';
 import RNFS from 'react-native-fs';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -552,14 +556,27 @@ const GetLoadNavigator: React.FC<ActiveLoadsMapAppointedProps> = ({ navigation, 
     };
 
     const startNavigation = async () => {
-        const hasPermission = await requestLocationPermission();
-        if (!hasPermission) {
+        const permResult = await ensureLocationPermissions();
+        if (permResult === 'blocked' || permResult === 'denied') {
             Alert.alert('Xato', 'Navigatsiya uchun joylashuv ruxsati kerak');
             return;
         }
+        if (permResult === 'granted_foreground') {
+            Alert.alert(
+                'Diqqat',
+                "\"Doimo ruxsat\" berilmadi — telefon qulflanganida joylashuv yuborilmaydi. Sozlamalardan keyinroq yoqishingiz mumkin.",
+            );
+        }
+        await promptDisableBatteryOptimization();
+        await showOEMAutostartGuideOnce();
 
         setNavigationStarted(true);
         startTimer()
+        try {
+            await LocationTrackingService.getInstance().startTracking(route.params.driver_id);
+        } catch (e) {
+            console.warn('LocationTrackingService start err:', e);
+        }
 
         if (currentLocation && cameraRef.current) {
             cameraRef.current.setCamera({
@@ -599,23 +616,36 @@ const GetLoadNavigator: React.FC<ActiveLoadsMapAppointedProps> = ({ navigation, 
             },
             {
                 enableHighAccuracy: true,
-                distanceFilter: 5,
-                interval: 1000,
-                fastestInterval: 500
+                distanceFilter: 30,
+                interval: 10000,
+                fastestInterval: 5000
             }
         );
         await downloadOfflineRegion();
     };
 
     const startNavigationDeparture = async () => {
-        const hasPermission = await requestLocationPermission();
-        if (!hasPermission) {
+        const permResult = await ensureLocationPermissions();
+        if (permResult === 'blocked' || permResult === 'denied') {
             Alert.alert('Xato', 'Navigatsiya uchun joylashuv ruxsati kerak');
             return;
         }
+        if (permResult === 'granted_foreground') {
+            Alert.alert(
+                'Diqqat',
+                "\"Doimo ruxsat\" berilmadi — telefon qulflanganida joylashuv yuborilmaydi. Sozlamalardan keyinroq yoqishingiz mumkin.",
+            );
+        }
+        await promptDisableBatteryOptimization();
+        await showOEMAutostartGuideOnce();
 
         setNavigationStarted(true);
         startTimer()
+        try {
+            await LocationTrackingService.getInstance().startTracking(route.params.driver_id);
+        } catch (e) {
+            console.warn('LocationTrackingService start err:', e);
+        }
 
         if (currentLocation && cameraRef.current) {
             cameraRef.current.setCamera({
@@ -653,9 +683,9 @@ const GetLoadNavigator: React.FC<ActiveLoadsMapAppointedProps> = ({ navigation, 
             },
             {
                 enableHighAccuracy: true,
-                distanceFilter: 5,
-                interval: 1000,
-                fastestInterval: 500
+                distanceFilter: 30,
+                interval: 10000,
+                fastestInterval: 5000
             }
         );
         await downloadOfflineRegion();
@@ -903,6 +933,7 @@ const GetLoadNavigator: React.FC<ActiveLoadsMapAppointedProps> = ({ navigation, 
                         Geolocation.clearWatch(watchId.current);
                     }
                     stopTimer()
+                    LocationTrackingService.getInstance().stopTracking().catch(() => {});
 
                     if (locationIntervalRef.current) {
                         clearInterval(locationIntervalRef.current);

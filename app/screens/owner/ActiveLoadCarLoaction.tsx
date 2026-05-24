@@ -14,6 +14,7 @@ import { GetData } from '../AsyncStorage/AsyncStorage';
 import { API_URL } from '@env';
 import FontAwesomeIcon from "react-native-vector-icons/FontAwesome";
 import EvilIcons from 'react-native-vector-icons/MaterialIcons'; // EvilIcons qo'shildi
+import SocketService from '../ui/Socket/index';
 
 MapboxGl.setAccessToken(MAPBOXGL_TOKEN);
 
@@ -164,6 +165,7 @@ const ActiveLoadCarLoaction: React.FC<ActiveLoadsCarProps> = ({ route, navigatio
     const [dataUpdate, setDataUpdate] = useState<boolean>(false);
     const [user_id, setUser_id] = useState<string>('');
     const [token, setToken] = useState<string>('');
+    const [liveLocation, setLiveLocation] = useState<{ latitude: number; longitude: number; timestamp?: string } | null>(null);
     const [locations, setLocations] = useState<Location[]>([
         {
             id: data[0].id,
@@ -247,6 +249,22 @@ const ActiveLoadCarLoaction: React.FC<ActiveLoadsCarProps> = ({ route, navigatio
         }
     }, [token, user_id, dataUpdate]);
 
+    useEffect(() => {
+        const socketService = SocketService.getInstance();
+        socketService.initialize();
+
+        const unsubscribe = socketService.on('driverLocationUpdated', (payload) => {
+            if (!payload || payload.loadId !== itemId) return;
+            setLiveLocation({
+                latitude: Number(payload.latitude),
+                longitude: Number(payload.longitude),
+                timestamp: payload.timestamp,
+            });
+        });
+
+        return () => unsubscribe();
+    }, [itemId]);
+
     if (isLoading) {
         return (
             <View style={styles.loadingContainer}>
@@ -282,9 +300,16 @@ const ActiveLoadCarLoaction: React.FC<ActiveLoadsCarProps> = ({ route, navigatio
             </View>
 
             <SingleLocationMap
-                latitude={Number(locations[0].latitude)}
-                longitude={Number(locations[0].longitude)}
+                latitude={liveLocation ? liveLocation.latitude : Number(locations[0].latitude)}
+                longitude={liveLocation ? liveLocation.longitude : Number(locations[0].longitude)}
             ></SingleLocationMap>
+
+            {liveLocation && (
+                <View style={styles.liveBadge}>
+                    <View style={styles.liveDot} />
+                    <Text style={styles.liveText}>LIVE</Text>
+                </View>
+            )}
 
             <View style={{
                 position: 'absolute',
@@ -320,6 +345,35 @@ const ActiveLoadCarLoaction: React.FC<ActiveLoadsCarProps> = ({ route, navigatio
 };
 
 const styles = StyleSheet.create({
+    liveBadge: {
+        position: 'absolute',
+        top: 110,
+        right: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 14,
+        elevation: 3,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.2,
+        shadowRadius: 2,
+    },
+    liveDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#E53935',
+        marginRight: 6,
+    },
+    liveText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#E53935',
+        letterSpacing: 0.5,
+    },
     singleMarkerContainer: {
         width: 50,
         height: 50,
