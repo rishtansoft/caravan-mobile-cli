@@ -20,7 +20,7 @@ import Icon from 'react-native-vector-icons/FontAwesome';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
 import { ActiveLoadsMapAppointedProps } from './RouterType';
 import axios from 'axios';
-import { API_URL } from '@env';
+import { API_URL, MAPBOXGL_TOKEN } from '@env';
 import { GetData, RemoveData, StoreData } from '../AsyncStorage/AsyncStorage';
 import SocketService from '../ui/Socket/index';
 import store, { RootState } from '../../store/store';
@@ -31,7 +31,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Offline route caching
 const OFFLINE_ROUTE_CACHE_KEY = 'OFFLINE_ROUTE_CACHE';
-MapboxGl.setAccessToken("pk.eyJ1IjoiaWJyb2hpbWpvbjI1IiwiYSI6ImNtMG8zYm83NzA0bDcybHIxOHlreXRyZnYifQ.7QYLNFuaTX9uaDfvV0054Q");
+MapboxGl.setAccessToken(MAPBOXGL_TOKEN);
 
 interface PositionInterface {
     longitude: number,
@@ -335,10 +335,10 @@ const GetLoadNavigator: React.FC<ActiveLoadsMapAppointedProps> = ({ navigation, 
 
 
     useEffect(() => {
-        if (!isLoggedIn || auth.conut == 2) {
+        if (!isLoggedIn || auth.count == 2) {
             stopTimer();
         }
-    }, [isLoggedIn, auth.conut]);
+    }, [isLoggedIn, auth.count]);
 
 
     useEffect(() => {
@@ -442,7 +442,7 @@ const GetLoadNavigator: React.FC<ActiveLoadsMapAppointedProps> = ({ navigation, 
             // Try online routing first
             if (isConnected) {
                 const response = await fetch(
-                    `https://api.mapbox.com/directions/v5/mapbox/driving/${start.longitude},${start.latitude};${loadStartAddress.longitude},${loadStartAddress.latitude}?geometries=geojson&overview=full&steps=true&access_token=pk.eyJ1IjoiaWJyb2hpbWpvbjI1IiwiYSI6ImNtMG8zYm83NzA0bDcybHIxOHlreXRyZnYifQ.7QYLNFuaTX9uaDfvV0054Q`
+                    `https://api.mapbox.com/directions/v5/mapbox/driving/${start.longitude},${start.latitude};${loadStartAddress.longitude},${loadStartAddress.latitude}?geometries=geojson&overview=full&steps=true&access_token=${MAPBOXGL_TOKEN}`
                 );
                 const data = await response.json();
 

@@ -133,8 +133,7 @@ const DriverProfile: React.FC<ProfileProps> = (
 
             }).catch((error) => {
                 console.log(76, error);
-
-                // showErrorAlert(error?.response?.data?.message)
+                showErrorAlert(error?.response?.data?.message || 'Profilni yuklashda xatolik');
             })
         }
 
@@ -226,6 +225,30 @@ const DriverProfile: React.FC<ProfileProps> = (
     };
     const logoutFun = async () => {
         await handleLogout();
+    };
+    const deleteAccountFun = () => {
+        Alert.alert(
+            "Akkountni o'chirish",
+            "Akkountingiz va barcha ma'lumotlaringiz butunlay o'chiriladi. Davom etasizmi?",
+            [
+                { text: 'Bekor qilish', style: 'cancel' },
+                {
+                    text: "O'chirish",
+                    style: 'destructive',
+                    onPress: async () => {
+                        try {
+                            await axios.delete(API_URL + '/api/auth/delete-account', {
+                                headers: { Authorization: `Bearer ${token}` },
+                            });
+                            await handleLogout();
+                        } catch (err: any) {
+                            const msg = err?.response?.data?.message || "Akkauntni o'chirishda xatolik";
+                            showErrorAlert(msg);
+                        }
+                    },
+                },
+            ]
+        );
     };
     const NavigateTermsAndCondition = () => {
         navigation.navigate('terms_condition');
@@ -347,7 +370,7 @@ const DriverProfile: React.FC<ProfileProps> = (
                         />
                     </TouchableOpacity>
 
-                    <TouchableOpacity onPress={logoutFun} style={styles.exit_btn}>
+                    <TouchableOpacity onPress={deleteAccountFun} style={styles.exit_btn}>
                         <View style={styles.exit_btn_left}>
                             <Ionicons name="exit-outline" size={24} color="#DB340B" />
                             <Text style={styles.exit_btn_text}>Akkountni o'chirish</Text>

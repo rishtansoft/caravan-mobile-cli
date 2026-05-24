@@ -3,13 +3,13 @@ import { View, StyleSheet, TextInput, FlatList, TouchableOpacity, Text, Platform
 import MapboxGl from '@rnmapbox/maps';
 import Geolocation from 'react-native-geolocation-service';
 import { Position, Feature, Geometry } from 'geojson';
-import { MAPBOX_ACCESS_TOKEN } from '@env';
+import { MAPBOXGL_TOKEN } from '@env';
 import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import { ActiveLoadsDetailMapProps } from './RouterType';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import Fontisto from 'react-native-vector-icons/Octicons'; //arrow-switch
 
-MapboxGl.setAccessToken("pk.eyJ1IjoiaWJyb2hpbWpvbjI1IiwiYSI6ImNtMG8zYm83NzA0bDcybHIxOHlreXRyZnYifQ.7QYLNFuaTX9uaDfvV0054Q");
+MapboxGl.setAccessToken(MAPBOXGL_TOKEN);
 
 interface Location {
     id: string;

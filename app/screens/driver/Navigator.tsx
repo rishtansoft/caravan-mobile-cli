@@ -15,8 +15,9 @@ import { Position } from 'geojson';
 import { check, request, PERMISSIONS, RESULTS } from 'react-native-permissions';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import MaterialIcons from 'react-native-vector-icons/MaterialIcons';
+import { MAPBOXGL_TOKEN } from '@env';
 
-MapboxGl.setAccessToken("pk.eyJ1IjoiaWJyb2hpbWpvbjI1IiwiYSI6ImNtMG8zYm83NzA0bDcybHIxOHlreXRyZnYifQ.7QYLNFuaTX9uaDfvV0054Q");
+MapboxGl.setAccessToken(MAPBOXGL_TOKEN);
 
 const DESTINATION = {
     latitude: 40.360662616387124,
@@ -61,7 +62,7 @@ const NavigatorMap: React.FC<any> = ({ navigation }) => {
     const calculateRoute = async (start: Position) => {
         try {
             const response = await fetch(
-                `https://api.mapbox.com/directions/v5/mapbox/driving/${start.longitude},${start.latitude};${DESTINATION.longitude},${DESTINATION.latitude}?geometries=geojson&overview=full&steps=true&access_token=pk.eyJ1IjoiaWJyb2hpbWpvbjI1IiwiYSI6ImNtMG8zYm83NzA0bDcybHIxOHlreXRyZnYifQ.7QYLNFuaTX9uaDfvV0054Q`
+                `https://api.mapbox.com/directions/v5/mapbox/driving/${start.longitude},${start.latitude};${DESTINATION.longitude},${DESTINATION.latitude}?geometries=geojson&overview=full&steps=true&access_token=${MAPBOXGL_TOKEN}`
             );
             const data = await response.json();
 

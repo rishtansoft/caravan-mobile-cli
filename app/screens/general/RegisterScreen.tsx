@@ -206,11 +206,16 @@ const RegisterScreen: React.FC<RegisterProps> = ({ navigation }) => {
                 navigation.navigate('register_second');
 
             }).catch((error) => {
-                console.log(error?.response?.data?.message);
-                if (error?.response?.data?.message == "This phone number is already registered and active.") {
+                console.log('Register error:', error?.response?.data?.message, error?.message);
+                const serverMessage = error?.response?.data?.message;
+                if (serverMessage == "This phone number is already registered and active.") {
                     showErrorAlert("Bu telefon raqami allaqachon ro'yxatdan o'tgan va faol.")
+                } else if (serverMessage) {
+                    showErrorAlert(serverMessage);
+                } else if (error?.message === 'Network Error') {
+                    showErrorAlert("Internetga ulanishda muammo. Internet aloqasini tekshiring.");
                 } else {
-                    showErrorAlert(error?.response?.data?.message);
+                    showErrorAlert(error?.message || "Noma'lum xatolik yuz berdi.");
                 }
 
             });
